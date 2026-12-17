@@ -96,6 +96,9 @@ def main():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             addr = "127.0.0.1:" + str(sock.getsockname()[1])
+        ssh_only = "--ssh" in sys.argv
+        if ssh_only:
+            addr = ""
         cfg = d / "config.toml"
         cfg.write_text(f'socket="{path}"\ndata_dir="{d}/data"\nlisten="{addr}"\nmax_runs=1\n')
         with subprocess.Popen([daemon, "-config", cfg]) as proc:
@@ -104,7 +107,11 @@ def main():
                     if Path(path).exists():
                         break
                     time.sleep(.05)
-                exercise(yaf, d, "unix://" + path, "http://" + addr, os.environ)
+                if ssh_only:
+                    from ssh import check
+                    check(yaf, path, None, [daemon, "system", "dial-stdio", "--socket", path])
+                else:
+                    exercise(yaf, d, "unix://" + path, "http://" + addr, os.environ)
             finally:
                 proc.terminate()
                 proc.wait(timeout=20)

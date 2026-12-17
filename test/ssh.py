@@ -22,6 +22,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def address_string(self):
         return "local"
 
+    def do_POST(self):
+        if self.path != "/v1/runs/" + RUN + "/stop" or int(self.headers.get("Content-Length", 0)):
+            self.send_error(400)
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"id": RUN, "phase": "finished"}).encode())
+
     def do_GET(self):
         data = {
             "/v1/version": {"api": "v1", "version": "test"},
@@ -99,6 +107,12 @@ ForceCommand {force}
                         break
                     time.sleep(0.03)
                 assert proc.poll() is None
+                if run is None:
+                    from lifecycle import exercise
+                    pub = (d/"host.pub").read_text()
+                    (d/"known").write_text(f"[127.0.0.1]:{port} {pub}")
+                    exercise(yaf, d, "unix://" + str(path), "ssh://testlab" + str(path), env)
+                    return
                 args = ["run", "inspect", run, "--format", "json"]
                 call(*args, code=3)
                 pub = (d/"host.pub").read_text()
@@ -119,6 +133,10 @@ ForceCommand {force}
                     finally:
                         if watch.poll() is None:
                             watch.kill()
+                if bridge[0] == sys.executable:
+                    for context in ("remote", "local"):
+                        stopped = json.loads(call("-c", context, "stop", run, "--format", "json"))
+                        assert stopped["phase"] == "finished"
                 call("context", "use", "local")
                 assert call("context", "show") == b"local\n"
             finally:
