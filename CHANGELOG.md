@@ -1,10 +1,15 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.1 (unreleased)
+
+- Initialize a project once and validate manually maintained TOML offline.
+- Preview changes, transfer missing content and publish targets atomically.
+- Start published states, override one run, stop, restart and remove runs.
+- Support temporary OpenSSH integration tests and capacity exit code 7.
+
+## 0.1.0
 
 - Manage local contexts and connect over Unix sockets, loopback HTTP or SSH.
 - Read server health, projects, targets, states, runs, metrics, results and logs.
 - Follow a run with watch and consume JSON snapshots in pipelines.
 - Build for Linux amd64 and arm64 or install from an Arch Linux checkout.
-
-Project initialization, yafuzzer.toml, uploads and run changes are planned for 0.2.

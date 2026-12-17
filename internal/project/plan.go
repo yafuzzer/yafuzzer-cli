@@ -1,0 +1,90 @@
+package project
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/yafuzzer/yafuzzer-cli/internal/client"
+)
+
+type Change struct {
+	client.Selection
+	Status string `json:"status"`
+	Files  int    `json:"files"`
+	Upload int64  `json:"upload_bytes"`
+}
+type Summary struct {
+	Project string   `json:"project"`
+	Changes []Change `json:"targets"`
+	Files   int      `json:"files"`
+	Bytes   int64    `json:"bytes"`
+	Unique  int      `json:"unique_objects"`
+	Present int      `json:"already_present"`
+	Missing int      `json:"missing_objects"`
+	Upload  int64    `json:"upload_bytes"`
+	Applied bool     `json:"applied"`
+}
+type Plan struct {
+	Summary
+	local     Local
+	projectID string
+	bundles   map[string]Bundle
+	missing   map[string]Object
+	existing  map[string]client.Selection
+}
+
+func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan, error) {
+	p := Plan{local: l, missing: map[string]Object{}}
+	p.Project = l.Project.Name
+	profile, e := c.Capabilities(ctx)
+	if e != nil {
+		return p, e
+	}
+	p.bundles, e = l.Build(ctx, names, profile)
+	if e != nil {
+		return p, e
+	}
+	remote, e := c.Lookup(ctx, p.Project)
+	if e != nil {
+		return p, e
+	}
+	if remote.ID != "" && remote.Profile != profile.Profile {
+		return p, fmt.Errorf("unsupported project profile %q", remote.Profile)
+	}
+	p.projectID = remote.ID
+	p.existing, e = c.Selections(ctx, remote.ID)
+	if e != nil {
+		return p, e
+	}
+	unique := map[string]bool{}
+	for _, name := range names {
+		b := p.bundles[name]
+		old := p.existing[name]
+		limit, e := Seconds(l.Targets[name].Limit)
+		if e != nil {
+			return p, e
+		}
+		change := Change{Selection: client.Selection{Target: name, State: b.ID, Limit: limit, Revision: old.Revision}, Status: "modified", Files: len(b.Manifest.Files)}
+		switch {
+		case old.Revision == 0:
+			change.Status = "new"
+		case old == change.Selection:
+			change.Status = "unchanged"
+		}
+		for _, f := range b.Manifest.Files {
+			unique[f.Digest] = true
+			p.Bytes += b.Objects[f.Digest].Size
+		}
+		change.Upload, e = b.Missing(ctx, c, p.missing)
+		if e != nil {
+			return p, e
+		}
+		p.Upload += change.Upload
+		p.Files += change.Files
+		p.Changes = append(p.Changes, change)
+	}
+	p.Unique = len(unique)
+	p.Missing = len(p.missing)
+	p.Present = p.Unique - p.Missing
+	return p, nil
+}
