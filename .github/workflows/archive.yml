@@ -1,0 +1,27 @@
+name: Prepare archives
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v0.1.*']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go test -race ./...
+      - run: bash scripts/archive.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yaf-linux
+          path: |
+            yaf-*.tar.gz
+            SHA256SUMS
+          if-no-files-found: error
