@@ -8,7 +8,7 @@ import (
 
 func init() {
 	commands = append(commands, func(root *cobra.Command, o *options) {
-		g := group(root, "run", "Inspect runs")
+		g := group(root, "run", "Inspect and manage runs")
 		for _, kind := range []string{"metrics", "result", "logs"} {
 			g.AddCommand(o.report(kind))
 		}

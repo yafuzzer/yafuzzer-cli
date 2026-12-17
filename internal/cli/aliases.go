@@ -7,6 +7,6 @@ func init() {
 		ps, stats := o.runs(), o.report("metrics")
 		ps.Use = "ps"
 		stats.Use = "stats RUN"
-		root.AddCommand(ps, stats, o.report("logs"))
+		root.AddCommand(ps, stats, o.report("logs"), o.start(), o.stop(), o.restart(), o.remove())
 	})
 }
