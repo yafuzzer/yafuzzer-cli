@@ -9,7 +9,7 @@ import (
 
 func init() {
 	commands = append(commands, func(root *cobra.Command, o *options) {
-		group(root, "run", "Inspect runs").AddCommand(o.runs())
+		group(root, "run", "Inspect and manage runs").AddCommand(o.runs())
 	})
 }
 func (o *options) runs() *cobra.Command {

@@ -1,4 +1,4 @@
-// Package client reads the v1 administrative API.
+// Package client accesses the v1 administrative API.
 package client
 
 import (

@@ -7,7 +7,7 @@ import (
 
 func init() {
 	commands = append(commands, func(root *cobra.Command, o *options) {
-		group(root, "run", "Inspect runs").AddCommand(o.remote("inspect RUN", "Show runtime, watchdog and saved result", func(s session, a []string) error {
+		group(root, "run", "Inspect and manage runs").AddCommand(o.remote("inspect RUN", "Show runtime, watchdog and saved result", func(s session, a []string) error {
 			id, e := s.RunID(s.Context, a[0])
 			if e != nil {
 				return e

@@ -37,6 +37,6 @@ func init() {
 			}
 		})
 		cmd.Flags().DurationVar(&interval, "interval", 2*time.Second, "Polling interval")
-		group(root, "run", "Inspect runs").AddCommand(cmd)
+		group(root, "run", "Inspect and manage runs").AddCommand(cmd)
 	})
 }

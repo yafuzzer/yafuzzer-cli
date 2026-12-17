@@ -21,7 +21,7 @@ var commands []register
 
 func root() *cobra.Command {
 	o := new(options)
-	c := &cobra.Command{Use: "yaf", Short: "Inspect Yafuzzer servers and runs", SilenceErrors: true, SilenceUsage: true}
+	c := &cobra.Command{Use: "yaf", Short: "Manage Yafuzzer projects and runs", SilenceErrors: true, SilenceUsage: true}
 	f := c.PersistentFlags()
 	f.StringVarP(&o.name, "context", "c", "", "Use this named connection once")
 	f.StringVarP(&o.host, "host", "H", "", "Connect directly to an endpoint")
