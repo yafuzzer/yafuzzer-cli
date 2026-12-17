@@ -1,7 +1,8 @@
 # yaf
 
-`yaf` is the Linux command-line client for Yafuzzer. Version 0.1.0 reads
-the yafd v1 API. Context changes are local. All server requests use GET.
+`yaf` is the Linux command-line client for Yafuzzer. Version 0.2.1 manages
+projects and runs through the yafd v1 API. Older v1 servers support the
+original read commands.
 
 ## Install
 
@@ -74,6 +75,83 @@ directory (0700). Named profiles live in `contexts/*.json`. A typical
 Choose `json` for machine output and `never` to disable color. Switch away
 from an active context before removing it. The built-in default is immutable.
 
+## Publish a project
+
+Use a server with v1 applications (yafd 0.2.1 or later). Run `yaf init`
+once in the project root to create a template, then edit `yafuzzer.toml`
+by hand. The command refuses to overwrite an existing file. No later
+command writes this file. Context settings are independent.
+
+```toml
+version = 1
+
+[project]
+name = "example"
+sources = ["src", "include"]
+
+[targets.parser]
+corpus = "corpus/parser"
+dictionary = "dict/parser.dict"
+limit = "30m"
+
+[targets.decoder]
+corpus = "corpus/decoder"
+limit = "1h"
+```
+
+All input paths are relative to the nearest enclosing project file.
+List only files and directories you intend to share, including any nested
+hidden files. Git ignore rules are not consulted. The client rejects
+symlinks, special files, parent traversal and absolute paths. Corpus,
+dictionary and limit are optional. Limits use whole seconds up to 365 days.
+Zero means unlimited.
+
+```sh
+yaf validate
+yaf diff
+yaf apply --dry-run
+yaf apply
+yaf run start parser
+yaf ps
+```
+
+Validation works offline. A preview sends manifests and hashes to the
+selected server to estimate missing bytes. It never sends file contents
+or creates resources. Apply creates missing projects and targets by exact
+name and transfers each missing SHA-256 object once. Limits are 256 MiB
+per object and 2 MiB per manifest. Allow temporary disk space for one
+missing object and increase the request timeout for slow connections.
+
+Use `yaf apply parser` to publish only parser, including its copy of the
+shared sources. A full apply switches all listed targets in one transaction.
+Existing sessions keep their original state. A failed transfer can leave
+new names and immutable inputs on the server. No selected state changes
+until publication succeeds. After a revision conflict, run `yaf diff`
+and review the changes before retrying. Changing a name selects a separate
+identity. Removing an entry never deletes remote history.
+
+Start uses the local project and target names to request the server's
+last applied snapshot. Local changes to inputs or time limits take effect
+only after apply. Other clients see the same server selection.
+The 0.2.1 fixture stores these inputs and runs a fixed offline container.
+It does not build or execute the uploaded files.
+
+```sh
+yaf start parser --limit 10m
+yaf stop "$RUN"
+yaf restart "$RUN" --reuse-corpus
+yaf rm "$RUN"
+```
+
+These shortcuts also work under `yaf run`. Restart creates a new run
+using the completed run's state and limit. A temporary limit changes
+neither state identity nor published settings. Every run starts clean
+unless --reuse-corpus is set. Only the most recently finished run within
+the same project and target is eligible. A different state or deleted
+parent blocks reuse, including after applying A, B and then A again.
+Removal requires a completed run and confirmation. Scripts must pass
+`--yes`. If a start response is lost, check `yaf ps -a` before retrying.
+
 ## Read the server
 
 ```sh
@@ -132,6 +210,7 @@ of version negotiation.
 | 4 | Resource missing |
 | 5 | Access denied |
 | 6 | Conflict or ambiguous identifier |
+| 7 | Server capacity exhausted |
 | 130 | Interrupted |
 
 ## Development
@@ -140,3 +219,12 @@ Run `go vet ./...`, `go test ./...` and `go test -race ./...`.
 The integration check `python3 test/ssh.py ./yaf` uses Python 3, OpenSSH
 client and server, ephemeral keys and a synthetic local Unix server.
 It does not require access to a production daemon.
+
+To exercise publication with a disposable daemon and its cached fixture
+image, run both commands with the corresponding binary paths. The first
+uses HTTP and Unix. The second disables daemon TCP and uses native SSH.
+
+```sh
+python3 -B test/lifecycle.py ./yaf /path/to/yafd
+python3 -B test/lifecycle.py ./yaf /path/to/yafd --ssh
+```
