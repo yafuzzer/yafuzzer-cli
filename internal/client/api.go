@@ -56,7 +56,7 @@ func (c *Client) Read(ctx context.Context, path string, dst any) error {
 		return errorsx.New(code, "%s: %s %s", path, res.Status, detail.Code)
 	}
 	if w, ok := dst.(io.Writer); ok {
-		_, err = io.Copy(w, res.Body)
+		_, err = io.Copy(w, io.LimitReader(res.Body, 64<<10))
 		return err
 	}
 	d := json.NewDecoder(res.Body)
