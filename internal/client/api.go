@@ -54,7 +54,20 @@ func (c *Client) Write(ctx context.Context, method, path string, body, dst any) 
 func (c *Client) Upload(ctx context.Context, digest string, src io.Reader) error {
 	return c.request(ctx, "PUT", Path("objects", digest), src, "application/octet-stream", nil)
 }
-func (c *Client) request(ctx context.Context, method, path string, src io.Reader, content string, dst any) error {
+func (c *Client) request(ctx context.Context, method, path string, src io.Reader, content string, dst any) (failure error) {
+	start := method == "POST" && strings.HasSuffix(path, "/runs")
+	var location string
+	var status int
+	defer func() {
+		if failure == nil || !start {
+			return
+		}
+		if location != "" {
+			failure = fmt.Errorf("%w (check %s before retrying)", failure, location)
+		} else if status == 0 || status == 201 || status >= 500 {
+			failure = fmt.Errorf("%w (run creation uncertain, check yaf ps -a before retrying)", failure)
+		}
+	}()
 	req, err := http.NewRequestWithContext(ctx, method, c.Base+path, src)
 	if err != nil {
 		return err
@@ -67,13 +80,15 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		return errorsx.New(3, "connect: %w", err)
 	}
 	defer res.Body.Close()
+	status = res.StatusCode
+	location = res.Header.Get("Location")
 	if res.StatusCode == 204 && dst == nil {
 		return nil
 	}
 	if res.StatusCode != 200 && !(method == "POST" && res.StatusCode == 201) {
 		var detail struct{ Code string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail)
-		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6}[res.StatusCode]
+		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6, 429: 7}[res.StatusCode]
 		if code == 0 {
 			code = 1
 		}
