@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"fmt"
+	"golang.org/x/term"
 	"os"
 	"strings"
 
@@ -22,11 +23,7 @@ func (o *options) remove() *cobra.Command {
 		id := field(r, "id")
 		if !yes {
 			in, ok := cmd.InOrStdin().(*os.File)
-			if !ok {
-				return errorsx.New(2, "non-interactive removal requires --yes")
-			}
-			info, e := in.Stat()
-			if e != nil || info.Mode()&os.ModeCharDevice == 0 {
+			if !ok || !term.IsTerminal(int(in.Fd())) {
 				return errorsx.New(2, "non-interactive removal requires --yes")
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "Permanently remove run %s and its files? [y/N] ", id)
