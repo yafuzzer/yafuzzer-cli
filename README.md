@@ -228,3 +228,15 @@ uses HTTP and Unix. The second disables daemon TCP and uses native SSH.
 python3 -B test/lifecycle.py ./yaf /path/to/yafd
 python3 -B test/lifecycle.py ./yaf /path/to/yafd --ssh
 ```
+
+## Linux release packages
+
+Run `makepkg --clean` in a Git checkout to build the Arch package.
+On Ubuntu 24.04 with Go, GCC, dpkg-dev and rpm installed, run
+`bash packaging/linux.sh` to build DEB and RPM packages for the host.
+All three formats use the local PKGBUILD installation layout.
+
+Publishing a GitHub release with a tag matching pkgver (optional v prefix)
+attaches unsigned DEB and RPM packages and per-architecture SHA-256 files
+for x86_64 and arm64. Pull requests and manual package workflow runs
+build test artifacts without publishing them.
