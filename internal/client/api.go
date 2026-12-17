@@ -2,6 +2,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -37,16 +38,39 @@ func Path(parts ...string) string {
 	return b.String()
 }
 func (c *Client) Read(ctx context.Context, path string, dst any) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", c.Base+path, nil)
+	return c.request(ctx, "GET", path, nil, "", dst)
+}
+func (c *Client) Write(ctx context.Context, method, path string, body, dst any) error {
+	var src io.Reader
+	if body != nil {
+		data, e := json.Marshal(body)
+		if e != nil {
+			return e
+		}
+		src = bytes.NewReader(data)
+	}
+	return c.request(ctx, method, path, src, "application/json", dst)
+}
+func (c *Client) Upload(ctx context.Context, digest string, src io.Reader) error {
+	return c.request(ctx, "PUT", Path("objects", digest), src, "application/octet-stream", nil)
+}
+func (c *Client) request(ctx context.Context, method, path string, src io.Reader, content string, dst any) error {
+	req, err := http.NewRequestWithContext(ctx, method, c.Base+path, src)
 	if err != nil {
 		return err
+	}
+	if src != nil {
+		req.Header.Set("Content-Type", content)
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return errorsx.New(3, "connect: %w", err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode != 200 {
+	if res.StatusCode == 204 && dst == nil {
+		return nil
+	}
+	if res.StatusCode != 200 && !(method == "POST" && res.StatusCode == 201) {
 		var detail struct{ Code string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail)
 		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6}[res.StatusCode]
@@ -54,6 +78,9 @@ func (c *Client) Read(ctx context.Context, path string, dst any) error {
 			code = 1
 		}
 		return errorsx.New(code, "%s: %s %s", path, res.Status, detail.Code)
+	}
+	if dst == nil {
+		return nil
 	}
 	if w, ok := dst.(io.Writer); ok {
 		_, err = io.Copy(w, io.LimitReader(res.Body, 64<<10))
