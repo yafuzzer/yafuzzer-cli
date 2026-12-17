@@ -1,7 +1,7 @@
 pkgname=yafuzzer-cli
-pkgver=0.1.0
+pkgver=0.2.1
 pkgrel=1
-pkgdesc='Read-only command line client for Yafuzzer'
+pkgdesc='Command line client for Yafuzzer'
 arch=('x86_64' 'aarch64')
 url='https://github.com/yafuzzer/yafuzzer-cli'
 makedepends=('go')
