@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"os"
 	"time"
 
@@ -32,12 +33,27 @@ func root() *cobra.Command {
 	for _, fn := range commands {
 		fn(c, o)
 	}
+	c.SetFlagErrorFunc(func(_ *cobra.Command, e error) error { return errorsx.New(2, "%w", e) })
+	wrapArgs(c)
 	return c
+}
+func wrapArgs(c *cobra.Command) {
+	if validate := c.Args; validate != nil {
+		c.Args = func(c *cobra.Command, args []string) error {
+			if err := validate(c, args); err != nil {
+				return errorsx.New(2, "%w", err)
+			}
+			return nil
+		}
+	}
+	for _, child := range c.Commands() {
+		wrapArgs(child)
+	}
 }
 func Execute(ctx context.Context) int {
 	if err := root().ExecuteContext(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "yaf:", err)
-		return 1
+		return errorsx.Code(err)
 	}
 	return 0
 }
