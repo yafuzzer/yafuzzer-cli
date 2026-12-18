@@ -14,15 +14,16 @@ type Change struct {
 	Upload int64  `json:"upload_bytes"`
 }
 type Summary struct {
-	Project string   `json:"project"`
-	Changes []Change `json:"targets"`
-	Files   int      `json:"files"`
-	Bytes   int64    `json:"bytes"`
-	Unique  int      `json:"unique_objects"`
-	Present int      `json:"already_present"`
-	Missing int      `json:"missing_objects"`
-	Upload  int64    `json:"upload_bytes"`
-	Applied bool     `json:"applied"`
+	Environment *EnvironmentPlan `json:"environment,omitempty"`
+	Project     string           `json:"project"`
+	Changes     []Change         `json:"targets"`
+	Files       int              `json:"files"`
+	Bytes       int64            `json:"bytes"`
+	Unique      int              `json:"unique_objects"`
+	Present     int              `json:"already_present"`
+	Missing     int              `json:"missing_objects"`
+	Upload      int64            `json:"upload_bytes"`
+	Applied     bool             `json:"applied"`
 }
 type Plan struct {
 	Summary
@@ -40,6 +41,11 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 	if e != nil {
 		return p, e
 	}
+	if l.Version == 2 {
+		if e = profile.RequireEnvironment(); e != nil {
+			return p, e
+		}
+	}
 	p.bundles, e = l.Build(ctx, names, profile)
 	if e != nil {
 		return p, e
@@ -52,6 +58,13 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 		return p, fmt.Errorf("unsupported project profile %q", remote.Profile)
 	}
 	p.projectID = remote.ID
+	if l.Version == 2 {
+		p.Environment, e = l.Resolve(ctx, c, remote.ID, false)
+		if e != nil {
+			return p, e
+		}
+		p.Environment.Partial = len(names) != len(l.Targets)
+	}
 	p.existing, e = c.Selections(ctx, remote.ID)
 	if e != nil {
 		return p, e

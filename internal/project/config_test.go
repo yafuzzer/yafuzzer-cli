@@ -35,6 +35,9 @@ func TestManualConfig(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	if l.Version != 2 {
+		t.Fatal(l.Version)
+	}
 	if _, e = l.Names("demo"); e != nil {
 		t.Fatal(e)
 	}

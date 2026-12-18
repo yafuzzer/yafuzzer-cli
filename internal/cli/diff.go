@@ -25,7 +25,11 @@ func plan(s session, args []string) (project.Plan, error) {
 	if e != nil {
 		return project.Plan{}, errorsx.New(2, "%w", e)
 	}
-	return l.Plan(s.Context, s.Client, names)
+	p, e := l.Plan(s.Context, s.Client, names)
+	if p.Environment != nil && name != "" {
+		p.Environment.Partial = true
+	}
+	return p, e
 }
 func summary(s session, p project.Summary) error {
 	if s.JSON {
@@ -39,6 +43,11 @@ func summary(s session, p project.Summary) error {
 	}
 	if !s.Quiet {
 		fmt.Fprintf(s.Writer, "Project %s\n", p.Project)
+		if p.Environment != nil {
+			if err := environmentSummary(s, p.Environment); err != nil {
+				return err
+			}
+		}
 	}
 	if e := s.List([]string{"TARGET", "STATUS", "STATE", "LIMIT (s)", "FILES", "UPLOAD (B)"}, rows, ids, p); e != nil || s.Quiet {
 		return e

@@ -3,8 +3,9 @@ package project
 
 import (
 	"fmt"
-	"github.com/BurntSushi/toml"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 type Target struct {
@@ -17,9 +18,11 @@ type Project struct {
 	Sources []string `toml:"sources"`
 }
 type Config struct {
-	Version int               `toml:"version"`
-	Project Project           `toml:"project"`
-	Targets map[string]Target `toml:"targets"`
+	Environment *Environment      `toml:"environment,omitempty"`
+	Resources   *Resources        `toml:"resources,omitempty"`
+	Version     int               `toml:"version"`
+	Project     Project           `toml:"project"`
+	Targets     map[string]Target `toml:"targets"`
 }
 
 func valid(s string) bool {
@@ -34,8 +37,11 @@ func Parse(data string) (Config, error) {
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		return c, fmt.Errorf("unknown setting %s", unknown[0])
 	}
-	if c.Version != 1 || !valid(c.Project.Name) || len(c.Project.Sources) == 0 || len(c.Targets) == 0 {
-		return c, fmt.Errorf("expected version 1, project name, sources and at least one target")
+	if c.Version == 1 && (c.Environment != nil || c.Resources != nil) {
+		return c, fmt.Errorf("environment and resources require version = 2")
+	}
+	if c.Version != 1 && c.Version != 2 || !valid(c.Project.Name) || len(c.Project.Sources) == 0 || len(c.Targets) == 0 {
+		return c, fmt.Errorf("expected version 1 or 2, project name, sources and at least one target")
 	}
 	for name := range c.Targets {
 		if !valid(name) {

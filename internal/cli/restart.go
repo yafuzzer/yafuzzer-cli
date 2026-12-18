@@ -27,7 +27,11 @@ func (o *options) restart() *cobra.Command {
 		if e != nil {
 			return e
 		}
-		return v.send(s, client.Path("runs"), record{"project": r["project"], "target": r["target"], "state_id": r["state_id"], "limit_seconds": r["limit_seconds"]})
+		body := record{"project": r["project"], "target": r["target"], "state_id": r["state_id"], "limit_seconds": r["limit_seconds"]}
+		if _, ok := r["environment_revision"]; ok {
+			body["restart_of"] = r["id"]
+		}
+		return v.send(s, client.Path("runs"), body)
 	})
 	v.flags(cmd)
 	return cmd

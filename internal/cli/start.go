@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+
 	"github.com/spf13/cobra"
 	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
@@ -49,8 +50,14 @@ func (o *options) start() *cobra.Command {
 		if _, ok := l.Targets[a[0]]; !ok {
 			return errorsx.New(2, "unknown local target %q", a[0])
 		}
-		if _, e = s.Capabilities(s.Context); e != nil {
+		caps, e := s.Capabilities(s.Context)
+		if e != nil {
 			return e
+		}
+		if l.Version == 2 {
+			if e = caps.RequireEnvironment(); e != nil {
+				return e
+			}
 		}
 		p, e := s.Lookup(s.Context, l.Project.Name)
 		if e != nil {

@@ -1,6 +1,6 @@
 # yaf
 
-`yaf` is the Linux command-line client for Yafuzzer. Version 0.2.1 manages
+`yaf` is the Linux command-line client for Yafuzzer. It manages
 projects and runs through the yafd v1 API. Older v1 servers support the
 original read commands.
 
@@ -77,17 +77,30 @@ from an active context before removing it. The built-in default is immutable.
 
 ## Publish a project
 
-Use a server with v1 applications (yafd 0.2.1 or later). Run `yaf init`
+Run `yaf init`
 once in the project root to create a template, then edit `yafuzzer.toml`
 by hand. The command refuses to overwrite an existing file. No later
-command writes this file. Context settings are independent.
+command writes this file. Context settings are independent. New templates
+use version 2. Run `yaf env profiles` to check server support. Projects
+using version 1 still work with yafd 0.2.1 or later. To keep using that
+format, set version to 1 and omit the environment and resources tables.
 
 ```toml
-version = 1
+version = 2
 
 [project]
 name = "example"
 sources = ["src", "include"]
+
+[environment]
+language = "auto"
+
+[environment.dependencies]
+system = ["make", "pkg-config"]
+
+[resources]
+cpu = 1
+memory = "24MiB"
 
 [targets.parser]
 corpus = "corpus/parser"
@@ -133,7 +146,7 @@ identity. Removing an entry never deletes remote history.
 Start uses the local project and target names to request the server's
 last applied snapshot. Local changes to inputs or time limits take effect
 only after apply. Other clients see the same server selection.
-The 0.2.1 fixture stores these inputs and runs a fixed offline container.
+The server stores these inputs and runs a fixed offline control container.
 It does not build or execute the uploaded files.
 
 ```sh
@@ -151,6 +164,59 @@ the same project and target is eligible. A different state or deleted
 parent blocks reuse, including after applying A, B and then A again.
 Removal requires a completed run and confirmation. Scripts must pass
 `--yes`. If a start response is lost, check `yaf ps -a` before retrying.
+
+## One environment per project
+
+All targets use the same environment. The three tables above are optional.
+Yaf reads root manifests and declared sources without invoking any build
+tools. It recognizes Go files, go.mod and go.sum, C/C++ sources and headers,
+CMakeLists.txt, vcpkg.json, conanfile.txt and conan.lock. Mixed signals require
+an explicit `language = "go"` or `"cpp"`. With no signals, yaf selects control.
+The optional environment.version sets a minimum for Go (at least the highest
+go directive found) and an exact version for other profiles. The only supported
+engine is control. Language profiles describe the trusted builder. All runs
+still use the same bundled inert process. Go fuzz is not enabled.
+
+List additional system packages by name. Yafd checks them against the
+offline builder catalog and records their versions. It rejects missing
+packages, including cmake and libssl-dev in the current builder. No downloads,
+package installation, user Dockerfiles, commands or host mounts are supported.
+The default limits are 2 CPUs and 32 MiB. Allowed CPU values are 1 and 2.
+Memory requests use integer MiB or GiB, minimum 16 MiB. Values above 32 MiB
+are capped at 32 MiB and the preview shows both values. Enforcement depends
+on Docker and host cgroups.
+
+```sh
+yaf env profiles
+yaf validate
+yaf env validate
+yaf env diff
+yaf apply
+yaf env inspect
+yaf env history
+yaf env inspect 1
+```
+
+Only `yaf validate` works offline. Environment validation and diff require the
+server and a local control image on its host. Preview sends manifest paths and
+hashes, including recognized root manifests outside the source list. Apply
+writes a JSON `yafuzzer.lock` beside the TOML after successful publication.
+Commit the lock with the TOML. It contains the normalized request, manifest
+hashes, tool and package versions, base and builder digests, local runtime
+image ID and watchdog version. If server pins drift, review `yaf env diff`
+and run `yaf env update` to replace the local lock, then `yaf apply` to publish.
+Update alone also repairs a corrupt lock and never changes server settings.
+
+Use a full `yaf apply` to adopt version 2, change the environment or change
+resource limits. Include all previously published targets. A stale selection
+or changed generation cancels the entire publication. A managed project
+rejects version 1 writes. New manifest hashes, profile or dependency changes
+create a revision. Other source edits, target limits, corpus files and resource
+changes do not create an environment revision. `yaf start` snapshots the active
+revision and resource limits. `yaf restart RUN` restores the previous snapshot
+even after another publication. Reuse requires the same environment revision.
+If the pinned image no longer matches the trusted tag, restore it on the server
+before restarting. Use `yaf run inspect RUN` to find the stored revision.
 
 ## Read the server
 

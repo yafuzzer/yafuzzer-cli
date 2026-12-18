@@ -86,3 +86,26 @@ func TestVersionGateAndTimeout(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentCapabilityRequired(t *testing.T) {
+	t.Setenv("YAF_CONFIG", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			t.Error("unexpected write")
+		}
+		switch r.URL.Path {
+		case "/v1/version":
+			fmt.Fprint(w, `{"api":"v1"}`)
+		case "/v1/capabilities":
+			fmt.Fprintf(w, `{"applications":"v1","profile":"fixture","watchdog":"synthetic","image":"%064d","build":"%064d"}`, 0, 0)
+		default:
+			t.Error(r.URL)
+		}
+	}))
+	defer srv.Close()
+	c := root()
+	c.SetArgs([]string{"-H", srv.URL, "env", "profiles"})
+	if err := c.Execute(); err == nil || !strings.Contains(err.Error(), "upgrade yafd") {
+		t.Fatal(err)
+	}
+}
