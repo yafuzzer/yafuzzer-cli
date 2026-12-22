@@ -9,6 +9,7 @@ import (
 	"golang.org/x/term"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -60,13 +61,26 @@ func editMessage(p project.Plan) (string, error) {
 }
 func init() {
 	commands = append(commands, func(root *cobra.Command, o *options) {
-		var dry bool
+		var dry, verbose bool
 		var message string
 		var cmd *cobra.Command
 		cmd = o.remote("apply", "Publish a project revision", func(s session, a []string) error {
 			p, e := plan(s, a)
 			if e != nil {
 				return e
+			}
+			if !dry && !p.Changed && p.Environment != nil {
+				l, err := project.Load()
+				if err != nil {
+					return err
+				}
+				if _, err = os.Lstat(filepath.Join(l.Root, project.Lockfile)); os.IsNotExist(err) {
+					if err = l.UpdateLock(p.Environment.Next.Lock); err != nil {
+						return err
+					}
+				} else if err != nil {
+					return err
+				}
 			}
 			if !dry && p.Changed {
 				if !cmd.Flags().Changed("message") {
@@ -79,12 +93,22 @@ func init() {
 				if p.Message == "" {
 					return errorsx.New(2, "empty revision message")
 				}
+				if !s.Quiet && (verbose || term.IsTerminal(int(os.Stderr.Fd()))) {
+					p.Progress = func(n int64, status string) { fmt.Fprintf(cmd.ErrOrStderr(), "apply #%d %s\n", n, status) }
+					if verbose {
+						fmt.Fprintf(cmd.ErrOrStderr(), "Validated %s, %d files, %d bytes to upload\n", p.Project, p.Files, p.Upload)
+					}
+				}
 				if e = p.Apply(s.Context, s.Client); e != nil {
 					return e
 				}
 			}
+			if s.Quiet && !s.JSON {
+				return nil
+			}
 			return summary(s, p.Summary)
 		})
+		cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "Print preparation details")
 		cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview changes")
 		cmd.Flags().StringVarP(&message, "message", "m", "", "Revision message")
 		root.AddCommand(cmd)

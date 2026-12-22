@@ -59,7 +59,7 @@ func (p *Plan) Apply(ctx context.Context, c *client.Client) error {
 	}
 	var rev Revision
 	body := map[string]any{"head": p.Revision, "message": p.Message, "config": p.local.Config, "targets": items, "environment": change}
-	e := c.Write(ctx, "POST", client.Path("projects", p.projectID, "revisions"), body, &rev)
+	e := c.PublishRevision(ctx, p.projectID, body, &rev, p.Progress)
 	published := rev.Targets
 	p.Revision = rev.Number
 	if e != nil {

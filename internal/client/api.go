@@ -100,7 +100,7 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 	if res.StatusCode == 204 && dst == nil {
 		return nil
 	}
-	if res.StatusCode != 200 && !(method == "POST" && res.StatusCode == 201) {
+	if res.StatusCode != 200 && !(method == "POST" && (res.StatusCode == 201 || res.StatusCode == 202)) {
 		var detail struct{ Code, Message string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail)
 		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6, 429: 7}[res.StatusCode]

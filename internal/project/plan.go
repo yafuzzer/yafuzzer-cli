@@ -40,6 +40,7 @@ type Summary struct {
 	Applied     bool             `json:"applied"`
 }
 type Plan struct {
+	Progress func(int64, string)
 	Summary
 	local     Local
 	projectID string
