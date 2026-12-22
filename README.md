@@ -85,3 +85,31 @@ for scripts and --help for syntax. Generate shell integration with
 `yaf completion bash`. Remote completion queries the selected server without
 a persistent cache. For a disposable daemon with the control image installed,
 run `python3 -B test/lifecycle.py ./yaf /path/to/yafd`.
+
+## Export completed sessions
+
+```sh
+yaf project example target left export a12b34cd
+yaf p example t left export a12b34cd --format json -o results.tar.gz
+yaf p example t left export a12b34cd --report --format table -o report.txt
+yaf p example t left export a12b34cd --report --format json -o - | jq .
+yaf p example t left export a12b34cd --logs --artifacts
+```
+
+The default archive contains manifest.json with SHA-256 values, the report,
+the run revision's configuration where available, and retained files under
+logs/, corpus/ and artifacts/. Sources, local connection settings and Docker
+credentials are excluded. Select any combination of --report, --logs,
+--corpus and --artifacts. A standalone report is plain TXT or JSON. All
+other selections produce tar.gz. Names default to PROJECT-TARGET-ID plus
+the extension. Only finished runs qualify. Manual stops and failed starts
+are excluded. A missing or malformed report blocks selections requiring it.
+
+Use -y to replace a regular file. Disk output is published only after
+the SHA-256 trailer is verified. For stdout, discard partial streams on
+a nonzero exit. Proxies must preserve HTTP trailers. Increase --timeout for
+large transfers. The output format applies to the report, including inside
+archives. Text has no terminal colors. JSON retains full IDs and original
+counters. Average speed is executions divided by active seconds, undefined
+at zero duration. Progress uses recorded events and the first observed
+sample where available. Average RSS is the arithmetic mean of samples.

@@ -36,7 +36,7 @@ func (o *options) complete(c *cobra.Command, a []string, prefix string) (out []s
 	case 3:
 		if a[1] == "target" || a[1] == "t" {
 			if a[2] != "ls" {
-				add("status", "history", "start", "stop", "report", "log", "rm")
+				add("status", "history", "start", "stop", "report", "export", "log", "rm")
 			}
 			return
 		}
@@ -106,6 +106,9 @@ func (o *options) complete(c *cobra.Command, a []string, prefix string) (out []s
 	}
 	labels := runLabels(list, len(prefix))
 	for _, r := range list {
+		if a[3] == "export" && !exportable(r) {
+			continue
+		}
 		if a[3] == "stop" && !active(r) || (a[3] == "rm" || a[3] == "report") && active(r) {
 			continue
 		}

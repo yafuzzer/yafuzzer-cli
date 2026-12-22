@@ -129,8 +129,21 @@ func (f flags) runs(s session, p, t string, a []string) error {
 	switch a[0] {
 	case "status":
 		return s.detail(path)
-	case "report":
-		return s.detail(path + "/result")
+	case "report", "export":
+		for _, r := range data {
+			if field(r, "id") != id {
+				continue
+			}
+			if a[0] == "export" {
+				return f.download(s, r, runLabels(data, 8)[id])
+			}
+			var v record
+			if err := s.Read(s.Context, path+"/result", &v); err != nil {
+				return err
+			}
+			return renderReport(s.Writer, s.JSON, v, r, f.projectName)
+		}
+		return invalid()
 	case "stop":
 		var out record
 		if e = s.Write(s.Context, "POST", path+"/stop", nil, &out); e != nil {
