@@ -1,79 +1,182 @@
 package cli
 
 import (
-	"github.com/spf13/cobra"
+	"bytes"
+	"fmt"
+	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"net/url"
-	"strconv"
+	"strings"
+	"time"
 )
 
-func init() {
-	commands = append(commands, func(root *cobra.Command, o *options) {
-		group(root, "run", "Inspect and manage runs").AddCommand(o.runs())
-	})
+func active(r record) bool {
+	return field(r, "ended_at") == "" && r["phase"] != "finished" && r["phase"] != "failed"
 }
-func (o *options) runs() *cobra.Command {
-	var all bool
-	var project, target, phase string
-	var limit, offset int
-	ls := o.remote("ls", "List active runs", func(s session, _ []string) error {
-		if limit < 1 || limit > 200 || offset < 0 {
-			return errorsx.New(2, "expected limit 1-200 and nonnegative offset")
+func readRuns(s session, p, t string, max int) ([]record, error) {
+	data := []record{}
+	for off := 0; ; off += 200 {
+		var page []record
+		path := fmt.Sprintf("/v1/runs?limit=200&offset=%d&project=%s&target=%s", off, url.QueryEscape(p), url.QueryEscape(t))
+		if e := s.Read(s.Context, path, &page); e != nil {
+			return nil, e
 		}
-		q := url.Values{"target": {target}, "phase": {phase}}
-		if project != "" {
-			p, e := s.ProjectID(s.Context, project)
+		for _, r := range page {
+			if p != "" && (field(r, "project") != p || field(r, "target") != t) {
+				continue
+			}
+			data = append(data, r)
+			if len(data) == max {
+				return data, nil
+			}
+		}
+		if len(page) < 200 {
+			return data, nil
+		}
+	}
+}
+func duration(r record) (string, string) {
+	start, e := time.Parse(time.RFC3339Nano, field(r, "started_at"))
+	if e != nil {
+		return "-", "-"
+	}
+	end, e := time.Parse(time.RFC3339Nano, field(r, "ended_at"))
+	if e != nil {
+		end = time.Now()
+	}
+	d := end.Sub(start).Truncate(time.Second)
+	v := d.String()
+	if d >= 24*time.Hour {
+		v = fmt.Sprintf("%dd %02dh %02dm", d/(24*time.Hour), d/time.Hour%24, d/time.Minute%60)
+	}
+	return start.Local().Format("2006-01-02 15:04"), v
+}
+func (f flags) runs(s session, p, t string, a []string) error {
+	if len(a) > 0 && a[0] == "start" {
+		var out record
+		if e := s.Write(s.Context, "POST", client.Path("projects", p, "targets", t, "runs"), record{"reuse_corpus": f.reuse}, &out); e != nil {
+			return e
+		}
+		return s.Show(out)
+	}
+	data, e := readRuns(s, p, t, 0)
+	if e != nil {
+		return e
+	}
+	if len(a) == 0 || a[0] == "history" {
+		labels := runLabels(data, 8)
+		if p == "" && !f.all {
+			filtered := []record{}
+			for _, r := range data {
+				if active(r) {
+					filtered = append(filtered, r)
+				}
+			}
+			data = filtered
+		}
+		names := map[string]string{}
+		if len(data) > 0 {
+			ps, e := s.Projects(s.Context)
 			if e != nil {
 				return e
 			}
-			q.Set("project", p)
-		}
-		data := []record{}
-		active := !all && phase == ""
-		skip, start, size := 0, offset, limit
-		if active {
-			skip, start, size = offset, 0, 200
-		}
-		for len(data) < limit {
-			q.Set("limit", strconv.Itoa(size))
-			q.Set("offset", strconv.Itoa(start))
-			var page []record
-			if e := s.Read(s.Context, "/v1/runs?"+q.Encode(), &page); e != nil {
-				return e
+			for _, pr := range ps {
+				names[pr.ID] = pr.Name
 			}
-			for _, r := range page {
-				if active && (field(r, "ended_at") != "" || r["phase"] == "finished" || r["phase"] == "failed") {
-					continue
-				}
-				if skip > 0 {
-					skip--
-					continue
-				}
-				data = append(data, r)
-				if len(data) == limit {
-					break
-				}
-			}
-			if !active || len(page) < size {
-				break
-			}
-			start += size
 		}
+		i, j := f.bounds(len(data))
+		data = data[i:j]
 		var rows [][]string
 		var ids []string
 		for _, r := range data {
 			id := field(r, "id")
 			ids = append(ids, id)
-			rows = append(rows, []string{s.ID(id), s.ID(field(r, "project")), field(r, "target"), s.ID(field(r, "state_id")), field(r, "phase"), field(r, "runtime")})
+			start, d := duration(r)
+			r["project_id"] = r["project"]
+			if name := names[field(r, "project")]; name != "" {
+				r["project"] = name
+			}
+			rev := "-"
+			if n := fmt.Sprint(r["revision"]); n != "0" && n != "<nil>" {
+				rev = "r" + n
+			}
+			label := labels[id]
+			if s.Full {
+				label = id
+			}
+			rows = append(rows, []string{label, field(r, "project"), field(r, "target"), rev, field(r, "phase"), d, start})
 		}
-		return s.List([]string{"ID", "PROJECT", "TARGET", "STATE", "PHASE", "RUNTIME"}, rows, ids, data)
-	})
-	f := ls.Flags()
-	f.BoolVarP(&all, "all", "a", false, "Include ended runs")
-	f.StringVar(&project, "project", "", "Project name or ID")
-	f.StringVar(&target, "target", "", "Target name")
-	f.StringVar(&phase, "phase", "", "Exact phase (includes ended runs)")
-	f.IntVar(&limit, "limit", 50, "Page size (1-200)")
-	f.IntVar(&offset, "offset", 0, "Matching records to skip")
-	return ls
+		return s.List([]string{"RUN ID", "PROJECT", "TARGET", "REV", "STATUS", "DURATION", "STARTED"}, rows, ids, data)
+	}
+	var matches []string
+	for _, r := range data {
+		id := field(r, "id")
+		if len(a) == 1 && active(r) || len(a) == 2 && a[1] != "" && strings.HasPrefix(id, a[1]) {
+			matches = append(matches, id)
+		}
+	}
+	if len(matches) == 0 {
+		if len(a) == 1 {
+			return errorsx.New(6, "no active runs")
+		}
+		return errorsx.New(4, "run not found")
+	}
+	if len(matches) > 1 {
+		return errorsx.New(6, "specify a unique run ID (%s)", strings.Join(matches, ", "))
+	}
+	id := matches[0]
+	path := client.Path("runs", id)
+	switch a[0] {
+	case "status":
+		return s.detail(path)
+	case "report":
+		return s.detail(path + "/result")
+	case "stop":
+		var out record
+		if e = s.Write(s.Context, "POST", path+"/stop", nil, &out); e != nil {
+			return e
+		}
+		return s.Show(out)
+	case "rm":
+		if e = s.Write(s.Context, "DELETE", path, nil, nil); e != nil {
+			return e
+		}
+		return s.Show(record{"removed": id})
+	case "log":
+		var prev string
+		for {
+			var state record
+			if f.follow {
+				if e = s.Read(s.Context, path, &state); e != nil {
+					return e
+				}
+			}
+			var buf bytes.Buffer
+			e = s.Read(s.Context, path+"/logs", &buf)
+			if e != nil && !(f.follow && active(state) && errorsx.Code(e) == 4) {
+				return e
+			}
+			delta := strings.TrimPrefix(buf.String(), prev)
+			if delta != "" || !f.follow {
+				if s.JSON {
+					e = s.Show(record{"logs": delta})
+				} else {
+					_, e = fmt.Fprint(s.Writer, delta)
+				}
+				if e != nil {
+					return e
+				}
+			}
+			if !f.follow || !active(state) {
+				return nil
+			}
+			prev = buf.String()
+			select {
+			case <-s.Done():
+				return s.Err()
+			case <-time.After(time.Second):
+			}
+		}
+	}
+	return invalid()
 }

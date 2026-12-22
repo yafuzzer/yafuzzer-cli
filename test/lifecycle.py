@@ -16,13 +16,16 @@ def exercise(yaf, root, local, remote, env):
 
     def run(*args, host=local, code=0):
         cfg = root / ("first" if host == local else "second")
-        p = subprocess.run([yaf, "--format", "json", "-H", host, *args], cwd=work,
+        p = subprocess.run([yaf, "--format", "json", *args], cwd=work,
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=40,
                            env=dict(env, YAF_CONFIG=str(cfg)))
         assert p.returncode == code, (args, p.returncode, p.stderr)
         if not code:
             return json.loads(p.stdout)
 
+    for host in dict.fromkeys((local,remote)):
+        run("context","create","lab",host,host=host)
+        run("context","checkout","lab",host=host)
     run("init")
     run("init", code=2)
     data = b'''version = 1
@@ -43,48 +46,17 @@ dictionary = "tokens"
     (work / "seeds" / "sample").write_bytes(b"abc")
     (work / "tokens").write_bytes(b"tokens")
     run("validate")
-    assert run("diff")["missing_objects"] == 2
-    assert not run("apply", "--dry-run")["applied"]
-    assert run("project", "ls") == []
-    first = run("apply", host=remote)
-    assert first["applied"] and first["unique_objects"] == 2
-    state = first["targets"][0]["state_id"]
-    assert run("apply")["missing_objects"] == 0
-    src.write_bytes(b"changed")
-    assert run("diff")["upload_bytes"] == 7
-    a = run("start", "left", "--limit", "0", host=remote)
-    try:
-        assert a["state_id"] == state and a["limit_seconds"] == 0
-        run("run", "start", "left", code=7)
-        run("restart", a["id"], code=6)
-        run("rm", a["id"], "--yes", code=6)
-        b = run("apply", "left")["targets"][0]
-        assert b["state_id"] != state and b["revision"] == 2
-        assert run("run", "inspect", a["id"])["state_id"] == state
-    finally:
-        run("run", "stop", a["id"])
-    run("start", "left", "--reuse-corpus", code=6)
-    newer = run("start", "left")
-    try:
-        assert newer["limit_seconds"] == 300 and newer["state_id"] == b["state_id"]
-    finally:
-        run("stop", newer["id"], host=remote)
-    src.write_bytes(b"abc")
-    assert run("apply", "left")["targets"][0]["revision"] == 3
-    run("start", "left", "--reuse-corpus", code=6)
-    again = run("restart", a["id"], "--limit", "2m")
-    try:
-        assert again["state_id"] == state and again["id"] != a["id"]
-    finally:
-        run("stop", again["id"])
-    src.unlink()
-    child = run("start", "left", "--reuse-corpus")
-    try:
-        assert child["parent_run_id"] == again["id"]
-    finally:
-        run("stop", child["id"])
-    run("rm", child["id"], code=2)
-    assert run("rm", child["id"], "--yes", host=remote)["removed"]
+    assert run("apply", "--dry-run")["changed"]
+    assert run("projects") == []
+    assert run("apply", "-m", "initial", host=remote)["revision"] == 1
+    assert not run("apply")["changed"]
+    target = ("project","example","target","left")
+    rid = run(*target,"start",host=remote)["id"]
+    assert run(*target,"status",rid[:8])["id"] == rid
+    assert run(*target,"stop",host=remote)["runtime"] == "stopped"
+    assert run(*target,"report",rid)["status"] == "absent"
+    run(*target,"rm",rid,"-y")
+    run("project","example","rm","-y")
     assert template.read_bytes() == data
 
 

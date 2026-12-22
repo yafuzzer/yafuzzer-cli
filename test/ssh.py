@@ -32,6 +32,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         data = {
+            "/v1/projects": [{"id":"p","name":"example"}],
+            "/v1/projects/p/applications": [{"target":"demo","revision":1}],
+            "/v1/runs?limit=200&offset=0&project=p&target=demo": [{"id":RUN,"project":"p","target":"demo","phase":"running"}],
+            "/v1/runs/" + RUN + "/logs": "sample",
             "/v1/version": {"api": "v1", "version": "test"},
             "/v1/runs/" + RUN: {"id": RUN, "phase": "running", "watchdog": {}},
             "/v1/runs/" + RUN + "/result": {"status": "absent", "report": None},
@@ -96,10 +100,10 @@ ForceCommand {force}
             assert p.returncode == code, (args, p.returncode, p.stderr)
             return p.stdout
 
-        call("context", "create", "local", "--host", "unix://" + str(path))
-        call("context", "create", "remote", "--host", "ssh://testlab" + str(path))
-        call("context", "use", "remote")
-        assert call("context", "show") == b"remote\n"
+        call("context", "create", "local", "unix://" + str(path))
+        call("context", "create", "remote", "ssh://testlab" + str(path))
+        call("context", "checkout", "remote")
+        assert b"* remote" in call("context")
         with subprocess.Popen([shutil.which("sshd") or "/usr/sbin/sshd", "-D", "-e", "-f", config]) as proc:
             try:
                 for _ in range(100):
@@ -113,21 +117,23 @@ ForceCommand {force}
                     (d/"known").write_text(f"[127.0.0.1]:{port} {pub}")
                     exercise(yaf, d, "unix://" + str(path), "ssh://testlab" + str(path), env)
                     return
-                args = ["run", "inspect", run, "--format", "json"]
+                args = ["p","example","t","demo","status",run, "--format", "json"]
                 call(*args, code=3)
                 pub = (d/"host.pub").read_text()
                 (d/"known").write_text(f"[127.0.0.1]:{port} {pub}")
-                local = json.loads(call("-c", "local", *args))
+                call("context","checkout","local")
+                local = json.loads(call(*args))
+                call("context","checkout","remote")
                 remote = json.loads(call(*args))
                 assert local["id"] == remote["id"] == run
                 for field in ("phase", "runtime", "state_id", "result"):
                     assert local.get(field) == remote.get(field)
-                with subprocess.Popen([yaf, "run", "watch", run, "--format", "json"],
+                with subprocess.Popen([yaf,"p","example","t","demo","log","-f",run, "--format", "json"],
                                       env=env, stdout=subprocess.PIPE) as watch:
                     try:
                         import select
                         assert select.select([watch.stdout], [], [], 10)[0]
-                        assert json.loads(watch.stdout.readline())["id"] == run
+                        assert "logs" in json.loads(watch.stdout.readline())
                         watch.send_signal(signal.SIGINT)
                         assert watch.wait(timeout=5) == 130
                     finally:
@@ -135,10 +141,11 @@ ForceCommand {force}
                             watch.kill()
                 if bridge[0] == sys.executable:
                     for context in ("remote", "local"):
-                        stopped = json.loads(call("-c", context, "stop", run, "--format", "json"))
+                        call("context","checkout",context)
+                        stopped = json.loads(call("p","example","t","demo", "stop", run, "--format", "json"))
                         assert stopped["phase"] == "finished"
-                call("context", "use", "local")
-                assert call("context", "show") == b"local\n"
+                call("context", "checkout", "local")
+                assert b"* local" in call("context")
             finally:
                 proc.terminate()
 

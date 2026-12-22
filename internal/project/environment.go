@@ -85,7 +85,7 @@ func (l Local) readLock() (*client.Lock, error) {
 	d.DisallowUnknownFields()
 	var lock client.Lock
 	if d.Decode(&lock) != nil || d.Decode(new(any)) != io.EOF || lock.Format != 1 || lock.Image == "" || lock.Profile.Language == "" {
-		return nil, fmt.Errorf("invalid %s, review and run yaf env update", Lockfile)
+		return nil, fmt.Errorf("invalid %s, review and move aside the invalid lock before applying", Lockfile)
 	}
 	return &lock, nil
 }

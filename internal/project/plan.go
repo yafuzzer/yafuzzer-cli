@@ -3,6 +3,9 @@ package project
 import (
 	"context"
 	"fmt"
+	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
+	"reflect"
+	"sort"
 
 	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 )
@@ -13,7 +16,18 @@ type Change struct {
 	Files  int    `json:"files"`
 	Upload int64  `json:"upload_bytes"`
 }
+type Revision struct {
+	Number      int64              `json:"number"`
+	Config      Config             `json:"config"`
+	Message     string             `json:"message"`
+	Targets     []client.Selection `json:"targets"`
+	Environment client.Snapshot    `json:"environment"`
+}
 type Summary struct {
+	Revision    int64            `json:"revision"`
+	Removed     []string         `json:"removed,omitempty"`
+	Changed     bool             `json:"changed"`
+	Message     string           `json:"message,omitempty"`
 	Environment *EnvironmentPlan `json:"environment,omitempty"`
 	Project     string           `json:"project"`
 	Changes     []Change         `json:"targets"`
@@ -41,6 +55,9 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 	if e != nil {
 		return p, e
 	}
+	if profile.Revisions != "v1" {
+		return p, fmt.Errorf("project revisions require yafd 0.3")
+	}
 	if l.Version == 2 {
 		if e = profile.RequireEnvironment(); e != nil {
 			return p, e
@@ -58,6 +75,17 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 		return p, fmt.Errorf("unsupported project profile %q", remote.Profile)
 	}
 	p.projectID = remote.ID
+	var prev Revision
+	if remote.ID != "" {
+		e = c.Read(ctx, client.Path("projects", remote.ID, "revisions", "head"), &prev)
+		if e != nil && errorsx.Code(e) != 4 {
+			return p, e
+		}
+	}
+	cfg := l.Config
+	cfg.Context = nil
+	p.Revision = prev.Number
+	p.Changed = prev.Number == 0 || !reflect.DeepEqual(prev.Config, cfg)
 	if l.Version == 2 {
 		p.Environment, e = l.Resolve(ctx, c, remote.ID, false)
 		if e != nil {
@@ -69,6 +97,13 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 	if e != nil {
 		return p, e
 	}
+	for name, sel := range p.existing {
+		if _, ok := p.bundles[name]; !ok && sel.Revision > 0 {
+			p.Removed = append(p.Removed, name)
+		}
+	}
+	sort.Strings(p.Removed)
+	p.Changed = p.Changed || len(p.Removed) > 0 || p.Environment != nil && p.Environment.Full
 	unique := map[string]bool{}
 	for _, name := range names {
 		b := p.bundles[name]
@@ -94,6 +129,7 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 		}
 		p.Upload += change.Upload
 		p.Files += change.Files
+		p.Changed = p.Changed || change.Status != "unchanged"
 		p.Changes = append(p.Changes, change)
 	}
 	p.Unique = len(unique)

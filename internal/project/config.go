@@ -3,7 +3,7 @@ package project
 
 import (
 	"fmt"
-	"strings"
+	"regexp"
 
 	"github.com/BurntSushi/toml"
 )
@@ -17,7 +17,12 @@ type Project struct {
 	Name    string   `toml:"name"`
 	Sources []string `toml:"sources"`
 }
+type Connection struct {
+	Name     string `toml:"name"`
+	Endpoint string `toml:"endpoint,omitempty"`
+}
 type Config struct {
+	Context     *Connection       `toml:"context,omitempty" json:"-"`
 	Environment *Environment      `toml:"environment,omitempty"`
 	Resources   *Resources        `toml:"resources,omitempty"`
 	Version     int               `toml:"version"`
@@ -25,9 +30,10 @@ type Config struct {
 	Targets     map[string]Target `toml:"targets"`
 }
 
-func valid(s string) bool {
-	return len(s) > 0 && len(s) <= 128 && strings.TrimSpace(s) == s && s != "." && s != ".." && !strings.ContainsAny(s, "/\x00\n\r")
-}
+var namePattern = regexp.MustCompile("^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$")
+
+func ValidName(s string) bool { return namePattern.MatchString(s) }
+func valid(s string) bool     { return ValidName(s) && s != "ls" }
 func Parse(data string) (Config, error) {
 	var c Config
 	meta, e := toml.Decode(data, &c)
@@ -36,6 +42,9 @@ func Parse(data string) (Config, error) {
 	}
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		return c, fmt.Errorf("unknown setting %s", unknown[0])
+	}
+	if c.Context != nil && !ValidName(c.Context.Name) {
+		return c, fmt.Errorf("invalid context name")
 	}
 	if c.Version == 1 && (c.Environment != nil || c.Resources != nil) {
 		return c, fmt.Errorf("environment and resources require version = 2")

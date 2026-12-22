@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/spf13/cobra"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"github.com/yafuzzer/yafuzzer-cli/internal/project"
 )
@@ -42,7 +41,10 @@ func summary(s session, p project.Summary) error {
 		ids = append(ids, v.State)
 	}
 	if !s.Quiet {
-		fmt.Fprintf(s.Writer, "Project %s\n", p.Project)
+		fmt.Fprintf(s.Writer, "Project %s  r%d\n", p.Project, p.Revision)
+		for _, name := range p.Removed {
+			fmt.Fprintln(s.Writer, "Removed target", name)
+		}
 		if p.Environment != nil {
 			if err := environmentSummary(s, p.Environment); err != nil {
 				return err
@@ -58,17 +60,4 @@ func summary(s session, p project.Summary) error {
 	}
 	_, e := fmt.Fprintf(s.Writer, "%s  %d files (%d bytes), %d unique objects, %d present, %d to transfer (%d bytes)\n", label, p.Files, p.Bytes, p.Unique, p.Present, p.Missing, p.Upload)
 	return e
-}
-func init() {
-	commands = append(commands, func(root *cobra.Command, o *options) {
-		cmd := o.remote("diff [TARGET]", "Preview target changes and missing bytes", func(s session, a []string) error {
-			p, e := plan(s, a)
-			if e != nil {
-				return e
-			}
-			return summary(s, p.Summary)
-		})
-		cmd.Args = cobra.MaximumNArgs(1)
-		root.AddCommand(cmd)
-	})
 }

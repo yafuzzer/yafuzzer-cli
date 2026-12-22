@@ -131,7 +131,7 @@ func Save(action string, p Profile, description bool) error {
 			p.Description = old.Description
 		}
 	case "rm":
-		if p.Name == s.Settings.Current || p.Name == os.Getenv("YAF_CONTEXT") {
+		if p.Name == s.Settings.Current {
 			return errors.New("switch context before removal")
 		}
 		return os.Remove(path)

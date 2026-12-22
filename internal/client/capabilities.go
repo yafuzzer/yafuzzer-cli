@@ -7,7 +7,7 @@ import (
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 )
 
-type Profile struct{ Environments, Applications, Profile, Image, Build, Watchdog string }
+type Profile struct{ Revisions, Environments, Applications, Profile, Image, Build, Watchdog string }
 
 func (c *Client) Capabilities(ctx context.Context) (Profile, error) {
 	var p Profile
