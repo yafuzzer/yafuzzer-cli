@@ -10,7 +10,7 @@ import (
 )
 
 func TestActiveAcrossPages(t *testing.T) {
-	t.Setenv("YAF_CONFIG", t.TempDir())
+	t.Setenv("YAF_CONFIG", t.TempDir()+"/private")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/version" {
 			fmt.Fprint(w, `{"api":"v1"}`)

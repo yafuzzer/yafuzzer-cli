@@ -15,7 +15,7 @@ import (
 )
 
 func TestReadOnly(t *testing.T) {
-	t.Setenv("YAF_CONFIG", t.TempDir())
+	t.Setenv("YAF_CONFIG", t.TempDir()+"/private")
 	responses := map[string]string{
 		"/v1/version": `{"api":"v1"}`,
 		"/v1/system":  `{"free_bytes":9223372036854775807}`,
@@ -61,7 +61,7 @@ func TestReadOnly(t *testing.T) {
 	}
 }
 func TestVersionGateAndTimeout(t *testing.T) {
-	t.Setenv("YAF_CONFIG", t.TempDir())
+	t.Setenv("YAF_CONFIG", t.TempDir()+"/private")
 	for _, slow := range []bool{false, true} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/v1/version" {
@@ -90,7 +90,7 @@ func TestVersionGateAndTimeout(t *testing.T) {
 
 func useServer(t *testing.T, host string) {
 	t.Helper()
-	t.Setenv("YAF_CONFIG", t.TempDir())
+	t.Setenv("YAF_CONFIG", t.TempDir()+"/private")
 	p := contexts.Profile{Name: "local", Host: host}
 	for _, act := range []string{"create", "use"} {
 		if e := contexts.Save(act, p, false); e != nil {
