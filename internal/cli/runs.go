@@ -172,7 +172,11 @@ func (f flags) runs(s session, p, t string, a []string) error {
 			if e != nil && !(f.follow && active(state) && errorsx.Code(e) == 4) {
 				return e
 			}
-			delta := strings.TrimPrefix(buf.String(), prev)
+			if f.follow && buf.Len() == 0 && active(state) {
+				// Empty snapshots during finalization do not reset the last window.
+				buf.WriteString(prev)
+			}
+			delta := logDelta(prev, buf.String())
 			if delta != "" || !f.follow {
 				if s.JSON {
 					e = s.Show(record{"logs": delta})
@@ -195,4 +199,34 @@ func (f flags) runs(s session, p, t string, a []string) error {
 		}
 	}
 	return invalid()
+}
+
+// Find the longest suffix of the previous window matching a prefix of
+// the new window. Accept only line boundaries when the window slides.
+// A snapshot alone cannot distinguish identical consecutive windows.
+func logDelta(prev, next string) string {
+	if prev == "" || next == "" || strings.HasPrefix(next, prev) {
+		return strings.TrimPrefix(next, prev)
+	}
+	fail := make([]int, len(next))
+	advance := func(j int, b byte) int {
+		for j > 0 && (j == len(next) || next[j] != b) {
+			j = fail[j-1]
+		}
+		if next[j] == b {
+			j++
+		}
+		return j
+	}
+	for i := 1; i < len(next); i++ {
+		fail[i] = advance(fail[i-1], next[i])
+	}
+	n := 0
+	for i := 0; i < len(prev); i++ {
+		n = advance(n, prev[i])
+	}
+	for n > 0 && n < len(prev) && prev[len(prev)-n-1] != '\n' {
+		n = fail[n-1]
+	}
+	return next[n:]
 }
