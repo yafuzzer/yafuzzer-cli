@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"github.com/google/shlex"
 	"github.com/spf13/cobra"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"github.com/yafuzzer/yafuzzer-cli/internal/project"
@@ -37,7 +38,10 @@ func editMessage(p project.Plan) (string, error) {
 			break
 		}
 	}
-	args := strings.Fields(editor)
+	args, e := editorArgs(editor)
+	if e != nil {
+		return "", e
+	}
 	cmd := exec.Command(args[0], append(args[1:], f.Name())...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stderr
@@ -85,4 +89,12 @@ func init() {
 		cmd.Flags().StringVarP(&message, "message", "m", "", "Revision message")
 		root.AddCommand(cmd)
 	})
+}
+
+func editorArgs(s string) ([]string, error) {
+	args, err := shlex.Split(s)
+	if err != nil || len(args) == 0 || args[0] == "" {
+		return nil, errorsx.New(2, "invalid editor command, check quoting")
+	}
+	return args, nil
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+Show server diagnostics, support quoted editor arguments without a shell, fit tables to terminal width, and handle overlapping live log windows. Identical windows remain indistinguishable without server offsets.
+
 ## 0.3.2
 
 - Preserve comments on pull, flag local-only targets and recover damaged TOML with a backup.

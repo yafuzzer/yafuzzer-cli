@@ -66,7 +66,7 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		}
 		if location != "" {
 			failure = fmt.Errorf("%w (check %s before retrying)", failure, location)
-		} else if status == 0 || status == 201 || status >= 500 {
+		} else if status == 0 || status == 201 || status >= 500 && status != http.StatusInsufficientStorage {
 			failure = fmt.Errorf("%w (run creation uncertain, check yaf ps -a before retrying)", failure)
 		}
 	}()
@@ -101,7 +101,7 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		return nil
 	}
 	if res.StatusCode != 200 && !(method == "POST" && res.StatusCode == 201) {
-		var detail struct{ Code string }
+		var detail struct{ Code, Message string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail)
 		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6, 429: 7}[res.StatusCode]
 		if status >= 500 {
@@ -112,6 +112,15 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		}
 		if code == 0 {
 			code = 1
+		}
+		if detail.Message != "" && detail.Message != http.StatusText(status) {
+			message := strings.Map(func(r rune) rune {
+				if r < 32 || r >= 127 && r < 160 {
+					return ' '
+				}
+				return r
+			}, detail.Message)
+			return errorsx.New(code, "%s: %s %s: %s", path, res.Status, detail.Code, message)
 		}
 		switch detail.Code {
 		case "runtime_unavailable":
