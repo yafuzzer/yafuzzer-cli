@@ -4,6 +4,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -101,6 +102,23 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		return errorsx.New(code, "%s: %s %s", path, res.Status, detail.Code)
 	}
 	if dst == nil {
+		return nil
+	}
+	if receive, ok := dst.(func(io.Reader) error); ok {
+		if res.Header.Get("Content-Type") != "application/x-tar" {
+			return fmt.Errorf("invalid export type")
+		}
+		h := sha256.New()
+		stream := io.TeeReader(res.Body, h)
+		if err = receive(stream); err != nil {
+			return err
+		}
+		if _, err = io.Copy(io.Discard, stream); err != nil {
+			return err
+		}
+		if res.Trailer.Get("X-Export-SHA256") != fmt.Sprintf("%x", h.Sum(nil)) {
+			return fmt.Errorf("incomplete export or checksum mismatch")
+		}
 		return nil
 	}
 	if w, ok := dst.(io.Writer); ok {

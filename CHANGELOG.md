@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.1
+
+- Export completed sessions as checked tar.gz archives or separate TXT and JSON reports.
+- Show average execution speed, recorded progress and resource statistics.
+
+## 0.3.0
 
 - Replace flat commands with scoped project, target and context operations.
 - Publish project revisions and environment locks, compare, pull and restore configuration.
