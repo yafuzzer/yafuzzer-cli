@@ -12,6 +12,8 @@ import (
 )
 
 type flags struct {
+	exportOptions
+
 	limit, offset                                         int
 	all, yes, reuse, follow, dry, ours, theirs, overwrite bool
 	message                                               string
@@ -72,9 +74,10 @@ func init() {
 				c.Use = "project [NAME] [ACTION]"
 				c.Aliases = []string{"p"}
 				c.Short = "Manage projects and targets"
-				c.Long = "project ls | NAME status [rN] | history | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, log ID, rm ID"
+				c.Long = "project ls | NAME status [rN] | history | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, export ID, log ID, rm ID"
 				c.Example = "  yaf p demo t parser history\n  yaf project demo diff r2 r5"
 				c.Args = cobra.ArbitraryArgs
+				f.bindExport(c)
 				c.Flags().BoolVarP(&f.yes, "yes", "y", false, "Confirm deletion or overwrite")
 				c.Flags().BoolVar(&f.reuse, "reuse-corpus", false, "Reuse compatible corpus")
 				c.Flags().BoolVarP(&f.follow, "follow", "f", false, "Follow log")
@@ -116,6 +119,11 @@ func init() {
 }
 
 func validateAction(c *cobra.Command, a []string) error {
+	for _, opt := range []string{"output", "corpus", "artifacts", "logs", "report"} {
+		if c.Flags().Changed(opt) && (len(a) != 5 || a[3] != "export") {
+			return invalid()
+		}
+	}
 	if len(a) == 1 && a[0] == "ls" {
 		return nil
 	}
@@ -135,7 +143,7 @@ func validateAction(c *cobra.Command, a []string) error {
 			}
 			action = a[3]
 			n = len(a) - 4
-			choices = map[string][2]int{"status": {0, 1}, "history": {}, "start": {}, "stop": {0, 1}, "report": {1, 1}, "log": {1, 1}, "rm": {1, 1}}
+			choices = map[string][2]int{"status": {0, 1}, "history": {}, "start": {}, "stop": {0, 1}, "report": {1, 1}, "export": {1, 1}, "log": {1, 1}, "rm": {1, 1}}
 		}
 	}
 	bounds, ok := choices[action]
@@ -193,6 +201,7 @@ func (f flags) dispatch(s session, p client.Project, a []string) error {
 			}
 			return s.Show(record{"target": a[1], "applied": v.Revision > 0, "state_id": v.State, "limit_seconds": v.Limit, "recent_runs": runs})
 		}
+		f.projectName = p.Name
 		return f.runs(s, p.ID, a[1], a[2:])
 	case "history":
 		rows := [][]string{}
