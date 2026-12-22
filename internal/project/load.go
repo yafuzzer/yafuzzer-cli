@@ -16,6 +16,8 @@ type Local struct {
 	Root string
 }
 
+var ErrMissing = errors.New("no yafuzzer.toml found, run yaf init")
+
 func Load() (Local, error) {
 	dir, e := os.Getwd()
 	if e != nil {
@@ -43,7 +45,7 @@ func Load() (Local, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return Local{}, errors.New("no yafuzzer.toml found, run yaf init")
+			return Local{}, ErrMissing
 		}
 		dir = parent
 	}

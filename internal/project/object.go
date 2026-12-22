@@ -15,6 +15,10 @@ type Object struct {
 }
 
 func (l Local) hash(rel string, dst io.Writer) (Object, error) {
+	return l.hashLimit(rel, dst, MaxObject)
+}
+
+func (l Local) hashLimit(rel string, dst io.Writer, limit int64) (Object, error) {
 	f, e := l.open(rel)
 	if e != nil {
 		return Object{}, e
@@ -24,11 +28,11 @@ func (l Local) hash(rel string, dst io.Writer) (Object, error) {
 	if e != nil {
 		return Object{}, e
 	}
-	if !before.Mode().IsRegular() || before.Size() > MaxObject {
-		return Object{}, fmt.Errorf("invalid file or larger than 256 MiB: %s", rel)
+	if !before.Mode().IsRegular() || before.Size() > limit {
+		return Object{}, fmt.Errorf("invalid file or larger than %d MiB: %s", limit>>20, rel)
 	}
 	h := sha256.New()
-	size, e := io.Copy(io.MultiWriter(dst, h), io.LimitReader(f, MaxObject+1))
+	size, e := io.Copy(io.MultiWriter(dst, h), io.LimitReader(f, limit+1))
 	if e != nil {
 		return Object{}, e
 	}

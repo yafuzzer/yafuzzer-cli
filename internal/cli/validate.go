@@ -1,11 +1,12 @@
 package cli
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"github.com/yafuzzer/yafuzzer-cli/internal/project"
-	"strings"
 )
 
 func init() {
@@ -28,7 +29,15 @@ func init() {
 			if _, e = l.Build(cmd.Context(), names, client.Profile{Image: digest, Build: digest, Watchdog: "synthetic"}); e != nil {
 				return errorsx.New(2, "%w", e)
 			}
-			return f.Show(record{"project": l.Project.Name, "targets": names, "valid": true})
+			data := record{"project": l.Project.Name, "targets": names, "valid": true}
+			if l.Version == 2 {
+				in, e := l.Detect()
+				if e != nil {
+					return errorsx.New(2, "%w", e)
+				}
+				data["language"] = in.Language
+			}
+			return f.Show(data)
 		}})
 	})
 }

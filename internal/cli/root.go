@@ -4,14 +4,16 @@ import (
 	"context"
 	"fmt"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
+	"github.com/yafuzzer/yafuzzer-cli/internal/version"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 )
 
 type options struct {
-	name, host, format string
+	color, format      string
 	quiet, full, plain bool
 	timeout            time.Duration
 }
@@ -21,14 +23,14 @@ var commands []register
 
 func root() *cobra.Command {
 	o := new(options)
-	c := &cobra.Command{Use: "yaf", Short: "Manage Yafuzzer projects and runs", SilenceErrors: true, SilenceUsage: true}
+	c := &cobra.Command{Version: version.Version, Use: "yaf", Short: "Manage Yafuzzer projects and runs", SilenceErrors: true, SilenceUsage: true}
 	f := c.PersistentFlags()
-	f.StringVarP(&o.name, "context", "c", "", "Use this named connection once")
-	f.StringVarP(&o.host, "host", "H", "", "Connect directly to an endpoint")
+	c.SetVersionTemplate("yaf {{.Version}}\n")
+	f.StringVar(&o.color, "color", "auto", "auto, always or never")
 	f.StringVar(&o.format, "format", "", "Output format (table or json)")
 	f.BoolVarP(&o.quiet, "quiet", "q", false, "Print only identifiers")
 	f.BoolVar(&o.full, "no-trunc", false, "Print complete identifiers")
-	f.BoolVar(&o.plain, "no-color", false, "Disable terminal colors")
+
 	f.DurationVar(&o.timeout, "timeout", 30*time.Second, "Per-request timeout")
 	for _, fn := range commands {
 		fn(c, o)
@@ -52,7 +54,10 @@ func wrapArgs(c *cobra.Command) {
 }
 func Execute(ctx context.Context) int {
 	if err := root().ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "yaf:", err)
+		if ctx.Err() != nil {
+			return 130
+		}
+		fmt.Fprintln(os.Stderr, "yaf:", strings.Join(strings.Fields(err.Error()), " "))
 		return errorsx.Code(err)
 	}
 	return 0

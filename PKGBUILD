@@ -1,5 +1,5 @@
 pkgname=yafuzzer-cli
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='Command line client for Yafuzzer'
 arch=('x86_64' 'aarch64')

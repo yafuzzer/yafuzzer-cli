@@ -2,9 +2,10 @@ package project
 
 import (
 	"fmt"
-	"github.com/BurntSushi/toml"
 	"os"
 	"path/filepath"
+
+	"github.com/BurntSushi/toml"
 )
 
 func Init() error {
@@ -20,7 +21,7 @@ func Init() error {
 	if e != nil {
 		return fmt.Errorf("create template: %w", e)
 	}
-	c := Config{1, Project{name, []string{"src"}}, map[string]Target{"demo": {}}}
+	c := Config{Version: 2, Project: Project{name, []string{"src"}}, Targets: map[string]Target{"demo": {}}}
 	if e = toml.NewEncoder(f).Encode(c); e != nil {
 		f.Close()
 		return e

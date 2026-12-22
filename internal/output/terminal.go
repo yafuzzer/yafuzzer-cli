@@ -16,7 +16,7 @@ func Terminal(w io.Writer) bool {
 }
 func Heading(w io.Writer, s string, disable bool) string {
 	_, off := os.LookupEnv("NO_COLOR")
-	if disable || off || !Terminal(w) {
+	if disable || off {
 		return s
 	}
 	return "\033[1m" + s + "\033[0m"

@@ -1,8 +1,11 @@
 module github.com/yafuzzer/yafuzzer-cli
 
-go 1.22
+go 1.22.0
 
-require github.com/spf13/cobra v1.9.1
+require (
+	github.com/spf13/cobra v1.9.1
+	golang.org/x/mod v0.23.0
+)
 
 require golang.org/x/sys v0.29.0 // indirect
 

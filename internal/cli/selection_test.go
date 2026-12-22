@@ -9,7 +9,7 @@ func TestOffline(t *testing.T) {
 	t.Setenv("YAF_CONFIG", t.TempDir()+"/settings")
 	t.Setenv("YAF_HOST", "")
 	t.Setenv("YAF_CONTEXT", "")
-	for _, args := range [][]string{{"create", "lab", "--host", "ssh://lab"}, {"update", "lab", "--description", "test"}, {"use", "lab"}, {"show"}, {"inspect"}, {"ls"}, {"use", "default"}, {"rm", "lab"}} {
+	for _, args := range [][]string{{"create", "lab", "ssh://lab"}, {"checkout", "lab"}, {}, {"checkout", "default"}, {"rm", "lab", "-y"}} {
 		c := root()
 		var b bytes.Buffer
 		c.SetOut(&b)
@@ -17,8 +17,15 @@ func TestOffline(t *testing.T) {
 		if e := c.Execute(); e != nil || b.Len() == 0 {
 			t.Fatal(args, e)
 		}
-		if args[0] == "show" && b.String() != "lab\n" {
+		if len(args) == 0 && !bytes.Contains(b.Bytes(), []byte("* lab")) {
 			t.Fatal(b.String())
 		}
+	}
+}
+
+func TestRunLabels(t *testing.T) {
+	labels := runLabels([]record{{"id": "123456789xyz"}, {"id": "ffffffffabcd"}, {"id": "123456789zyx"}}, 0)
+	if labels["123456789xyz"] != "123456789x" || labels["123456789zyx"] != "123456789z" || labels["ffffffffabcd"] != "ffffffff" {
+		t.Fatal(labels)
 	}
 }
