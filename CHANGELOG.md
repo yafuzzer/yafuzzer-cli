@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+- Preserve comments on pull, flag local-only targets and recover damaged TOML with a backup.
+- Stage lock updates before restore and detect concurrent local edits.
+- Label synthetic results and recover available files when a full export lacks a valid report.
+- Apply export timeout to inactivity and clarify runtime errors.
+
 ## 0.3.1
 
 - Export completed sessions as checked tar.gz archives or separate TXT and JSON reports.

@@ -27,7 +27,7 @@ func (o *options) remote(use, help string, action operation) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		p, e := o.resolve(c, s, false)
+		p, e := o.resolve(c, s, false, args...)
 		if e != nil {
 			return errorsx.New(2, "%w", e)
 		}
