@@ -15,6 +15,7 @@ import (
 )
 
 type EnvironmentPlan struct {
+	Previous        *client.Lock      `json:"previous_lock,omitempty"`
 	Current         client.Snapshot   `json:"current"`
 	Next            client.Resolution `json:"next"`
 	Resources       client.Resources  `json:"resources"`
@@ -47,22 +48,69 @@ func (l Local) Resolve(ctx context.Context, c *client.Client, id string, update 
 	}
 	next := p.Next.Lock
 	data, e := json.Marshal(next)
-	if e != nil || next.Format != 1 || !reflect.DeepEqual(in, next.Input) || fmt.Sprintf("%x", sha256.Sum256(data)) != p.Next.Digest {
+	if e != nil || !supportedLock(next) || !reflect.DeepEqual(in, next.Input) || fmt.Sprintf("%x", sha256.Sum256(data)) != p.Next.Digest {
 		return nil, fmt.Errorf("invalid environment resolution")
 	}
 	p.Changed = p.Current.Digest != p.Next.Digest
 	p.Full = p.Changed || p.Resources != p.Current.Resources
 	old, e := l.readLock()
-	if e != nil && !update {
+	if e != nil {
 		return nil, e
 	}
+	if old == nil {
+		old = p.Current.Lock
+	}
+	p.Previous = old
 	if old != nil {
-		p.Update = old.Base != next.Base || old.Builder != next.Builder || old.Image != next.Image || old.Watchdog != next.Watchdog ||
-			old.Profile.Language == next.Profile.Language && !reflect.DeepEqual(old.Profile, next.Profile)
+		p.Update = baseChanged(*old, next) || !reflect.DeepEqual(old.Inventory, next.Inventory)
 		for name, v := range old.Packages {
 			if n, ok := next.Packages[name]; ok && n != v {
 				p.Update = true
 			}
+		}
+	}
+	if !update && old != nil && (p.Update || reflect.DeepEqual(old.Input, next.Input) && !reflect.DeepEqual(*old, next)) {
+		return nil, fmt.Errorf("locked environment differs from the server, inspect yaf update --dry-run before updating")
+	}
+	return p, nil
+}
+
+func supportedLock(l client.Lock) bool {
+	return l.Format == 1 && (l.Version == 0 && l.Architecture == "" && l.Inventory == nil && l.Source == "" || l.Version == 2 && (l.Architecture == "amd64" || l.Architecture == "arm64") && l.Source == "debian" && len(l.Inventory) > 0)
+}
+func baseChanged(old, next client.Lock) bool {
+	return old.Base != next.Base || old.Builder != next.Builder || old.Image != next.Image || old.Watchdog != next.Watchdog || old.Version != next.Version || old.Architecture != next.Architecture || old.Source != next.Source || old.Profile.Language == next.Profile.Language && !reflect.DeepEqual(old.Profile, next.Profile)
+}
+
+func (l Local) Update(ctx context.Context, c *client.Client, baseOnly, packagesOnly, dry bool) (*EnvironmentPlan, error) {
+	if l.Version != 2 {
+		return nil, fmt.Errorf("update requires version 2 of yafuzzer.toml")
+	}
+	if baseOnly && packagesOnly {
+		return nil, fmt.Errorf("choose one update scope")
+	}
+	remote, err := c.Lookup(ctx, l.Project.Name)
+	if err != nil {
+		return nil, err
+	}
+	p, err := l.Resolve(ctx, c, remote.ID, true)
+	if err != nil {
+		return nil, err
+	}
+	old := p.Previous
+	next := p.Next.Lock
+	if old == nil && (baseOnly || packagesOnly) {
+		return nil, fmt.Errorf("create the initial lock with an unrestricted update")
+	}
+	if packagesOnly && baseChanged(*old, next) {
+		return nil, fmt.Errorf("package update would change the locked base")
+	}
+	if baseOnly && (!reflect.DeepEqual(old.Packages, next.Packages) || !reflect.DeepEqual(old.Inventory, next.Inventory)) {
+		return nil, fmt.Errorf("base update would change locked packages")
+	}
+	if !dry {
+		if err = l.UpdateLock(next); err != nil {
+			return nil, err
 		}
 	}
 	return p, nil
@@ -84,7 +132,7 @@ func (l Local) readLock() (*client.Lock, error) {
 	d := json.NewDecoder(io.LimitReader(f, 1<<20))
 	d.DisallowUnknownFields()
 	var lock client.Lock
-	if d.Decode(&lock) != nil || d.Decode(new(any)) != io.EOF || lock.Format != 1 || lock.Image == "" || lock.Profile.Language == "" {
+	if d.Decode(&lock) != nil || d.Decode(new(any)) != io.EOF || !supportedLock(lock) || lock.Image == "" || lock.Profile.Language == "" {
 		return nil, fmt.Errorf("invalid %s, review and move aside the invalid lock before applying", Lockfile)
 	}
 	return &lock, nil
