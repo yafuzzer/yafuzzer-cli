@@ -16,6 +16,17 @@ type Local struct {
 	Root string
 }
 
+// InvalidConfig identifies parse failures on regular files only. Recovery must
+// never bypass permissions or replace a symlink.
+type InvalidConfig struct {
+	Path string
+	Data []byte
+	Err  error
+}
+
+func (e *InvalidConfig) Error() string { return fmt.Sprintf("%s: %v", e.Path, e.Err) }
+func (e *InvalidConfig) Unwrap() error { return e.Err }
+
 var ErrMissing = errors.New("no yafuzzer.toml found, run yaf init")
 
 func Load() (Local, error) {
@@ -36,7 +47,7 @@ func Load() (Local, error) {
 			}
 			c, e := Parse(string(data))
 			if e != nil {
-				return Local{}, fmt.Errorf("%s: %w", path, e)
+				return Local{}, &InvalidConfig{path, data, e}
 			}
 			return Local{c, dir}, nil
 		}

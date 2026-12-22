@@ -80,7 +80,7 @@ func (l Local) inputs(t Target) ([]Input, error) {
 			return nil
 		}
 		f.Close()
-		if !info.Mode().IsRegular() || rel == Filename || (l.Version == 2 && rel == Lockfile) {
+		if !info.Mode().IsRegular() || rel == Filename || strings.HasPrefix(rel, ".yafuzzer.toml.broken-") || (l.Version == 2 && rel == Lockfile) {
 			return fmt.Errorf("unsupported input: %s", rel)
 		}
 		name := kind + "/" + rel

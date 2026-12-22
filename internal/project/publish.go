@@ -19,7 +19,7 @@ func (p *Plan) Apply(ctx context.Context, c *client.Client) error {
 		}
 		change = &client.Change{Input: env.Next.Lock.Input, Digest: env.Next.Digest, Generation: env.Current.Generation, Partial: env.Partial, Resources: env.Resources}
 		var e error
-		tmp, e = p.local.stageLock(env.Next.Lock)
+		tmp, e = p.local.StageLock(env.Next.Lock)
 		if e != nil {
 			return e
 		}

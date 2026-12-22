@@ -57,6 +57,9 @@ func (f flags) runs(s session, p, t string, a []string) error {
 		if e := s.Write(s.Context, "POST", client.Path("projects", p, "targets", t, "runs"), record{"reuse_corpus": f.reuse}, &out); e != nil {
 			return e
 		}
+		if out["synthetic"] == true && !s.JSON {
+			fmt.Fprintln(s.Writer, "Offline control only. Uploaded sources are not executed.")
+		}
 		return s.Show(out)
 	}
 	data, e := readRuns(s, p, t, 0)

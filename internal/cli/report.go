@@ -77,6 +77,9 @@ func renderReport(w io.Writer, asJSON bool, v, r record, name string) error {
 	}
 	line("Report", v["status"])
 	if report != nil {
+		if report["synthetic"] == true {
+			line("Profile", "offline control (synthetic metrics)")
+		}
 		line("Engine", report["engine"])
 		line("Outcome", report["outcome"])
 		line("Reason", report["reason"])

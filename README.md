@@ -52,10 +52,16 @@ opens YAF_EDITOR, VISUAL, EDITOR or vi. Scripts must pass -m. Version 2 uses
 one environment per project and pins it in yafuzzer.lock. The offline control
 only runs the bundled inert binary. Uploaded inputs never execute.
 
-Pull reads HEAD only. Missing settings are merged. Resolve conflicts with
---ours or --theirs, or use --overwrite for replacement. Restore creates a
+Pull reads HEAD only. Local-only targets require an explicit choice.
+Use --ours to retain local settings and merge missing fields, --theirs
+to match the server selection, or --overwrite for replacement. Unchanged
+merges preserve the original bytes. Changed merges can move comments.
+If TOML cannot be parsed, check the selected user context before running
+pull --overwrite. Recovery saves a private .yafuzzer.toml.broken-* backup.
+When the project connection cannot be read, listing and recovery use the
+current user connection with a warning. Apply still rejects invalid TOML. Restore creates a
 new HEAD from an existing revision and replaces local settings. Both preserve
-the local context. TOML formatting and comments may change. Source files are
+a readable local context. Source files are
 never restored. Review the next dry run before publishing again.
 
 ## Sessions
@@ -103,12 +109,12 @@ credentials are excluded. Select any combination of --report, --logs,
 --corpus and --artifacts. A standalone report is plain TXT or JSON. All
 other selections produce tar.gz. Names default to PROJECT-TARGET-ID plus
 the extension. Only finished runs qualify. Manual stops and failed starts
-are excluded. A missing or malformed report blocks selections requiring it.
+are excluded. An explicit --report requires a complete result. Full export can recover
+the remaining files, with a warning and report_status in manifest.json.
 
 Use -y to replace a regular file. Disk output is published only after
 the SHA-256 trailer is verified. For stdout, discard partial streams on
-a nonzero exit. Proxies must preserve HTTP trailers. Increase --timeout for
-large transfers. The output format applies to the report, including inside
+a nonzero exit. Proxies must preserve HTTP trailers. For exports --timeout measures inactivity during transfer. The output format applies to the report, including inside
 archives. Text has no terminal colors. JSON retains full IDs and original
 counters. Average speed is executions divided by active seconds, undefined
 at zero duration. Progress uses recorded events and the first observed

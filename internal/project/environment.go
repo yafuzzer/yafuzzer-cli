@@ -92,7 +92,7 @@ func (l Local) readLock() (*client.Lock, error) {
 
 // Stage locally before publishing. A failed transfer or revision conflict must
 // not replace the previous lock. Rename only after the server acknowledges.
-func (l Local) stageLock(lock client.Lock) (string, error) {
+func (l Local) StageLock(lock client.Lock) (string, error) {
 	path := filepath.Join(l.Root, Lockfile)
 	st, e := os.Lstat(path)
 	if e == nil && !st.Mode().IsRegular() {
@@ -119,7 +119,7 @@ func (l Local) stageLock(lock client.Lock) (string, error) {
 }
 
 func (l Local) UpdateLock(lock client.Lock) error {
-	tmp, e := l.stageLock(lock)
+	tmp, e := l.StageLock(lock)
 	if e != nil {
 		return e
 	}
