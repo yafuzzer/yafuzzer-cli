@@ -42,6 +42,10 @@ func (l Local) Inputs(target string) ([]Input, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown target %q", target)
 	}
+	return l.inputs(t)
+}
+
+func (l Local) inputs(t Target) ([]Input, error) {
 	seen := map[string]bool{}
 	var list []Input
 	var walk func(string, string) error
@@ -76,7 +80,7 @@ func (l Local) Inputs(target string) ([]Input, error) {
 			return nil
 		}
 		f.Close()
-		if !info.Mode().IsRegular() || rel == Filename {
+		if !info.Mode().IsRegular() || rel == Filename || (l.Version == 2 && rel == Lockfile) {
 			return fmt.Errorf("unsupported input: %s", rel)
 		}
 		name := kind + "/" + rel

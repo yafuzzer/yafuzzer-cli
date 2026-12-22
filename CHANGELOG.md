@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Replace flat commands with scoped project, target and context operations.
+- Publish project revisions and environment locks, compare, pull and restore configuration.
+
 ## 0.2.1 (unreleased)
 
 - Initialize a project once and validate manually maintained TOML offline.

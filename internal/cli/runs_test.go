@@ -10,10 +10,14 @@ import (
 )
 
 func TestActiveAcrossPages(t *testing.T) {
-	t.Setenv("YAF_CONFIG", t.TempDir())
+	t.Setenv("YAF_CONFIG", t.TempDir()+"/private")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/version" {
 			fmt.Fprint(w, `{"api":"v1"}`)
+			return
+		}
+		if r.URL.Path == "/v1/projects" {
+			fmt.Fprint(w, "[]")
 			return
 		}
 		if r.URL.Query().Get("offset") == "0" {
@@ -27,9 +31,10 @@ func TestActiveAcrossPages(t *testing.T) {
 		fmt.Fprint(w, `[{"id":"current","phase":"running"}]`)
 	}))
 	defer srv.Close()
+	useServer(t, srv.URL)
 	var b bytes.Buffer
 	c := root()
-	c.SetArgs([]string{"-H", srv.URL, "run", "ls", "-q"})
+	c.SetArgs([]string{"ps", "-q"})
 	c.SetOut(&b)
 	if e := c.Execute(); e != nil || b.String() != "current\n" {
 		t.Fatal(e, b.String())

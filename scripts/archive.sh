@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 version=$(sed -n 's/^pkgver=//p' PKGBUILD)
-[[ $version =~ ^0\.2\.[0-9]+$ ]]
+[[ $version =~ ^0\.3\.[0-9]+$ ]]
 if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
   test "$GITHUB_REF_NAME" = "v$version"
 fi

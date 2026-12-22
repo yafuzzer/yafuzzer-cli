@@ -2,13 +2,14 @@ package project
 
 import (
 	"context"
-	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"os"
 	"testing"
+
+	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 )
 
 func TestFiles(t *testing.T) {
-	l := Local{Config{1, Project{"demo", []string{"src"}}, map[string]Target{"one": {}}}, t.TempDir()}
+	l := Local{Config{Version: 1, Project: Project{"demo", []string{"src"}}, Targets: map[string]Target{"one": {}}}, t.TempDir()}
 	src := l.Root + "/src"
 	if e := os.Mkdir(src, 0700); e != nil {
 		t.Fatal(e)

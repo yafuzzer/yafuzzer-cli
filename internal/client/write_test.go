@@ -21,7 +21,7 @@ func TestWriteErrors(t *testing.T) {
 		c := Client{srv.URL, srv.Client()}
 		err := c.Write(context.Background(), "POST", "/v1/runs", struct{}{}, nil)
 		srv.Close()
-		if err == nil || !strings.Contains(err.Error(), "known") || errorsx.Code(err) != map[int]int{409: 6, 429: 7, 503: 1}[status] {
+		if err == nil || !strings.Contains(err.Error(), "known") || errorsx.Code(err) != map[int]int{409: 6, 429: 7, 503: 8}[status] {
 			t.Fatal(err)
 		}
 	}

@@ -89,6 +89,12 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		var detail struct{ Code string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail)
 		code := map[int]int{401: 5, 403: 5, 404: 4, 409: 6, 429: 7}[res.StatusCode]
+		if status >= 500 {
+			code = 8
+		}
+		if status == 400 || status == 422 {
+			code = 2
+		}
 		if code == 0 {
 			code = 1
 		}
