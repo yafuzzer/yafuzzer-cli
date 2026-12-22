@@ -76,7 +76,7 @@ func (p *Plan) Apply(ctx context.Context, c *client.Client) error {
 	}
 	if tmp != "" {
 		if e = os.Rename(tmp, filepath.Join(p.local.Root, Lockfile)); e != nil {
-			return fmt.Errorf("published, but lock write failed: %w (run yaf project %s pull --overwrite)", e, p.Project)
+			return fmt.Errorf("published r%d, but lock write failed: %w (run yaf project %s pull --overwrite)", p.Revision, e, p.Project)
 		}
 	}
 	p.Applied = true

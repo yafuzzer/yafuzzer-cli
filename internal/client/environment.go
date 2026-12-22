@@ -6,11 +6,13 @@ import (
 )
 
 type Input struct {
-	Language  string            `json:"language"`
-	Version   string            `json:"version,omitempty"`
-	Engine    string            `json:"engine,omitempty"`
-	System    []string          `json:"system,omitempty"`
-	Manifests map[string]string `json:"manifests,omitempty"`
+	Repositories *[]string         `json:"repositories,omitempty"`
+	Apt          []string          `json:"apt,omitempty"`
+	Language     string            `json:"language"`
+	Version      string            `json:"version,omitempty"`
+	Engine       string            `json:"engine,omitempty"`
+	System       []string          `json:"system,omitempty"`
+	Manifests    map[string]string `json:"manifests,omitempty"`
 }
 type EnvironmentProfile struct {
 	Language string            `json:"language"`
@@ -19,14 +21,18 @@ type EnvironmentProfile struct {
 	Engines  []string          `json:"engines"`
 }
 type Lock struct {
-	Format   int                `json:"format"`
-	Input    Input              `json:"input"`
-	Profile  EnvironmentProfile `json:"profile"`
-	Packages map[string]string  `json:"packages"`
-	Builder  string             `json:"builder"`
-	Base     string             `json:"base"`
-	Image    string             `json:"image"`
-	Watchdog string             `json:"watchdog"`
+	Version      int                `json:"version,omitempty"`
+	Architecture string             `json:"architecture,omitempty"`
+	Inventory    map[string]string  `json:"inventory,omitempty"`
+	Source       string             `json:"source,omitempty"`
+	Format       int                `json:"format"`
+	Input        Input              `json:"input"`
+	Profile      EnvironmentProfile `json:"profile"`
+	Packages     map[string]string  `json:"packages"`
+	Builder      string             `json:"builder"`
+	Base         string             `json:"base"`
+	Image        string             `json:"image"`
+	Watchdog     string             `json:"watchdog"`
 }
 type Resources struct {
 	CPU    int `json:"cpu"`

@@ -24,7 +24,9 @@ type Environment struct {
 	Version      string `toml:"version"`
 	Engine       string `toml:"engine"`
 	Dependencies struct {
-		System []string `toml:"system"`
+		System       []string  `toml:"system,omitempty"`
+		Apt          []string  `toml:"apt,omitempty"`
+		Repositories *[]string `toml:"repositories"`
 	} `toml:"dependencies"`
 }
 type Resources struct {
@@ -34,6 +36,7 @@ type Resources struct {
 
 var memory = regexp.MustCompile("^([1-9][0-9]{0,3})(MiB|GiB)$")
 var dependency = regexp.MustCompile("^[a-z0-9][a-z0-9+.-]{0,62}$")
+var debVersion = regexp.MustCompile("^[0-9][A-Za-z0-9.+:~-]{0,159}$")
 var languageVersion = regexp.MustCompile("^[0-9]{1,3}([.][0-9]{1,3}){0,2}$")
 
 func (l Local) Limits() (client.Resources, error) {
@@ -84,6 +87,29 @@ func (l Local) Detect() (client.Input, error) {
 	}
 	if in.Version != "" && !languageVersion.MatchString(in.Version) {
 		return in, fmt.Errorf("invalid language version")
+	}
+	in.Apt = append([]string(nil), env.Dependencies.Apt...)
+	if len(in.Apt) > 0 && len(in.System) > 0 {
+		return in, fmt.Errorf("choose either apt or system dependencies")
+	}
+	if selected := env.Dependencies.Repositories; selected != nil {
+		repos := append([]string{}, (*selected)...)
+		sort.Strings(repos)
+		for i, n := range repos {
+			if !ValidName(n) || i > 0 && n == repos[i-1] {
+				return in, fmt.Errorf("invalid or duplicate repository %q", n)
+			}
+		}
+		in.Repositories = &repos
+	}
+	sort.Strings(in.Apt)
+	seen := map[string]bool{}
+	for _, spec := range in.Apt {
+		name, v, pinned := strings.Cut(spec, "=")
+		if !dependency.MatchString(name) || seen[name] || pinned && !debVersion.MatchString(v) {
+			return in, fmt.Errorf("invalid or duplicate apt dependency %q", spec)
+		}
+		seen[name] = true
 	}
 	sort.Strings(in.System)
 	for i, p := range in.System {

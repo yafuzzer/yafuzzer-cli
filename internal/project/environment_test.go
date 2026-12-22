@@ -133,3 +133,23 @@ func TestLocalLock(t *testing.T) {
 		t.Fatal("lock symlink accepted")
 	}
 }
+
+func TestDebianRequirements(t *testing.T) {
+	l := localEnvironment(t, "[environment.dependencies]\napt=['make=4.4.1-2','libc6']\nrepositories=[]")
+	in, err := l.Detect()
+	if err != nil || in.Repositories == nil || len(*in.Repositories) != 0 || in.Apt[0] != "libc6" {
+		t.Fatal(in, err)
+	}
+	for _, bad := range []string{"apt=['make','make=1']", "apt=['make=']", "apt=['make=1=2']", "repositories=['debian','debian']", "apt=['make']\nsystem=['git']"} {
+		if _, err := localEnvironment(t, "[environment.dependencies]\n"+bad).Detect(); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	l = localEnvironment(t, "")
+	for _, text := range []string{`{"version":42,"format":1,"profile":{"language":"control"},"image":"x"}`, `{"format":1,"image":"x","profile":{"language":"go"},"unknown":true}`} {
+		writeInput(t, l, Lockfile, text)
+		if _, err := l.readLock(); err == nil {
+			t.Fatal(text)
+		}
+	}
+}

@@ -127,3 +127,25 @@ Use `yaf project example log` for the action list and `yaf project example log 4
 Use `yaf apply --verbose` for progress on stderr. A missing lock can be recovered by pull even when TOML is unchanged. Review conflicts with `pull --dry-run` before using `--theirs` to replace local values.
 
 Use `yaf system status` for Docker and server status, or `yaf system df` for source, artifact and journal sizes in bytes. Administrative cleanup runs locally on the daemon host.
+
+### Local dependency updates (develop)
+
+Commit `yafuzzer.lock` with the version 2 TOML. Use `yaf update --dry-run` to
+compare the current lock with the daemon's inventory, then `yaf update` to
+write the local file. Only `apply` publishes a revision. The mutually exclusive
+`--packages` and `--base` options refuse changes outside that scope. A missing
+lock falls back to the current server revision. Review unexpected changes
+before updating. Unknown lock schemas are rejected.
+
+A daemon provisioned with the trusted Debian 13 control supports e.g.
+
+```toml
+[environment.dependencies]
+repositories = ["debian"]
+apt = ["make", "ca-certificates"]
+```
+
+Omit repositories to use the available inventory. An empty list excludes all
+sources. Exact requests such as `make=4.4.1-2` must match the installed version.
+The offline preview checks installed packages only. It cannot install new
+packages, resolve custom archives or change the runtime of an existing run.
