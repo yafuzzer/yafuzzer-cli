@@ -74,7 +74,7 @@ func init() {
 				c.Use = "project [NAME] [ACTION]"
 				c.Aliases = []string{"p"}
 				c.Short = "Manage projects and targets"
-				c.Long = "project ls | NAME status [rN] | history | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, export ID, log ID, rm ID"
+				c.Long = "project ls | NAME status [rN] | history | log [NUMBER] | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, export ID, log ID, rm ID"
 				c.Example = "  yaf p demo t parser history\n  yaf project demo diff r2 r5"
 				c.Args = cobra.ArbitraryArgs
 				f.bindExport(c)
@@ -132,7 +132,7 @@ func validateAction(c *cobra.Command, a []string) error {
 	}
 	action := a[1]
 	n := len(a) - 2
-	choices := map[string][2]int{"status": {0, 1}, "history": {}, "diff": {1, 2}, "restore": {1, 1}, "pull": {}, "rm": {}, "targets": {}}
+	choices := map[string][2]int{"status": {0, 1}, "history": {}, "log": {0, 1}, "diff": {1, 2}, "restore": {1, 1}, "pull": {}, "rm": {}, "targets": {}}
 	if action == "target" || action == "t" {
 		if len(a) == 3 && a[2] == "ls" {
 			action = "targets"
@@ -203,6 +203,8 @@ func (f flags) dispatch(s session, p client.Project, a []string) error {
 		}
 		f.projectName = p.Name
 		return f.runs(s, p.ID, a[1], a[2:])
+	case "log":
+		return f.actionLog(s, path+"/actions", a)
 	case "history":
 		rows := [][]string{}
 		ids := []string{}

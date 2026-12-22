@@ -138,17 +138,43 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 	if e != nil {
 		return e
 	}
+	lockPath := filepath.Join(l.Root, project.Lockfile)
+	var originalLock []byte
+	writeLock := false
+	if rev.Environment.Lock != nil {
+		if info, err := os.Lstat(lockPath); err == nil {
+			if !info.Mode().IsRegular() || info.Size() > 1<<20 {
+				return fmt.Errorf("invalid lock path or size")
+			}
+			originalLock, e = os.ReadFile(lockPath)
+			if e != nil {
+				return e
+			}
+			var old client.Lock
+			writeLock = json.Unmarshal(originalLock, &old) != nil || !reflect.DeepEqual(old, *rev.Environment.Lock)
+			if writeLock && !restore && !f.overwrite && !f.theirs {
+				conflicts = append(conflicts, project.Lockfile)
+				if f.ours {
+					writeLock = false
+				}
+			}
+		} else if errors.Is(err, os.ErrNotExist) {
+			writeLock = true
+		} else {
+			return err
+		}
+	}
 	if f.dry {
-		return s.Show(record{"config": string(buf), "conflicts": conflicts})
+		return s.Show(record{"config": string(buf), "conflicts": conflicts, "lock_changed": writeLock})
 	}
 	if len(conflicts) > 0 && !f.ours && !f.theirs {
 		return errorsx.New(6, "configuration conflict: %s", strings.Join(conflicts, ", "))
 	}
-	if !restore && !f.overwrite && !f.theirs && bytes.Equal(original, buf) {
+	if !restore && !f.overwrite && !f.theirs && !writeLock && bytes.Equal(original, buf) {
 		return s.Show(record{"project": p.Name, "revision": rev.Number, "file": name})
 	}
 	lockTemp := ""
-	if rev.Environment.Lock != nil && (restore || f.overwrite || f.theirs || l.Version == 0) {
+	if writeLock {
 		lockTemp, e = l.StageLock(*rev.Environment.Lock)
 		if e != nil {
 			return e
@@ -181,7 +207,7 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 	if e != nil {
 		return e
 	}
-	if !sameConfig(name, original) {
+	if !sameConfig(name, original) || writeLock && !sameConfig(lockPath, originalLock) {
 		return errorsx.New(6, "local configuration changed, retry pull")
 	}
 	if restore {
@@ -194,13 +220,13 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 			msg = "Restored from " + ref
 		}
 		var restored project.Revision
-		if e = s.Write(s.Context, "POST", path, record{"head": head["number"], "restored_from": rev.Number, "message": msg}, &restored); e != nil {
+		if e = s.PublishRevision(s.Context, p.ID, record{"head": head["number"], "restored_from": rev.Number, "message": msg}, &restored, nil); e != nil {
 			return e
 		}
 		rev = restored
 		fmt.Fprintln(os.Stderr, "yaf: warning: local sources unchanged, review yaf apply --dry-run")
 	}
-	if !sameConfig(name, original) {
+	if !sameConfig(name, original) || writeLock && !sameConfig(lockPath, originalLock) {
 		return errorsx.New(6, "local configuration changed, server at r%d, review pull --dry-run", rev.Number)
 	}
 	if original == nil {
