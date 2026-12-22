@@ -56,11 +56,21 @@ func localContext() (*project.Connection, error) {
 	}
 	return l.Context, e
 }
-func (o *options) resolve(c *cobra.Command, s contexts.Store, silent bool) (contexts.Profile, error) {
+func (o *options) resolve(c *cobra.Command, s contexts.Store, silent bool, args ...string) (contexts.Profile, error) {
 	name := s.Settings.Current
 	v, e := localContext()
 	if e != nil {
-		return contexts.Profile{}, e
+		var bad *project.InvalidConfig
+		list := c.Name() == "projects" || (c.Name() == "project" && len(args) == 1 && args[0] == "ls")
+		overwrite, _ := c.Flags().GetBool("overwrite")
+		recover := c.Name() == "project" && len(args) == 2 && args[1] == "pull" && overwrite
+		if silent || !errors.As(e, &bad) || (!list && !recover) {
+			return contexts.Profile{}, e
+		}
+		v = recoveryContext(bad.Data)
+		if v == nil {
+			fmt.Fprintf(c.ErrOrStderr(), "yaf: warning: invalid TOML, using user context %q for recovery\n", name)
+		}
 	}
 	if v != nil {
 		name = v.Name
@@ -95,7 +105,12 @@ func init() {
 			}
 			v, e := localContext()
 			if e != nil {
-				return e
+				var bad *project.InvalidConfig
+				if !errors.As(e, &bad) {
+					return e
+				}
+				v = recoveryContext(bad.Data)
+				fmt.Fprintln(c.ErrOrStderr(), "yaf: warning: invalid TOML, showing user contexts")
 			}
 			effective := s.Settings.Current
 			if v != nil {

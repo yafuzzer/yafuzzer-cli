@@ -122,14 +122,25 @@ func (f flags) download(s session, r record, short string) error {
 					var b bytes.Buffer
 					if key == "report.json" {
 						var v record
-						if !all && !f.report || decoder.Decode(&v) != nil || v["status"] != "complete" {
+						if !all && !f.report || decoder.Decode(&v) != nil {
 							return fmt.Errorf("invalid report")
+						}
+						status := field(v, "status")
+						manifest["report_status"] = status
+						if status != "complete" {
+							if !all || (status != "absent" && status != "malformed" && status != "unavailable") || v["report"] != nil || decoder.Decode(new(any)) != io.EOF {
+								return fmt.Errorf("invalid report")
+							}
+							fmt.Fprintf(f.command.ErrOrStderr(), "yaf: warning: report %s, exporting retained files only\n", status)
+							continue
 						}
 						rep, ok := v["report"].(record)
 						if !ok {
 							return fmt.Errorf("missing report")
 						}
 						manifest["engine"] = rep["engine"]
+						manifest["synthetic"] = rep["synthetic"]
+						manifest["engine_version"] = rep["engine_version"]
 						if err = renderReport(&b, s.JSON, v, r, f.projectName); err != nil {
 							return err
 						}

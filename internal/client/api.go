@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 )
@@ -69,6 +70,19 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 			failure = fmt.Errorf("%w (run creation uncertain, check yaf ps -a before retrying)", failure)
 		}
 	}()
+	hc := c.HTTP
+	var idle *time.Timer
+	if _, streaming := dst.(func(io.Reader) error); streaming && hc.Timeout > 0 {
+		// Export is bounded by inactivity, not by the duration of a healthy transfer.
+		cp := *hc
+		cp.Timeout = 0
+		hc = &cp
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		idle = time.AfterFunc(c.HTTP.Timeout, cancel)
+		defer idle.Stop()
+	}
 	req, err := http.NewRequestWithContext(ctx, method, c.Base+path, src)
 	if err != nil {
 		return err
@@ -76,7 +90,7 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 	if src != nil {
 		req.Header.Set("Content-Type", content)
 	}
-	res, err := c.HTTP.Do(req)
+	res, err := hc.Do(req)
 	if err != nil {
 		return errorsx.New(3, "connect: %w", err)
 	}
@@ -99,6 +113,16 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 		if code == 0 {
 			code = 1
 		}
+		switch detail.Code {
+		case "runtime_unavailable":
+			return errorsx.New(code, "container runtime unavailable, check Docker and yaf context status")
+		case "environment_unavailable":
+			return errorsx.New(code, "pinned control image unavailable or changed, check the installed image")
+		case "no_compatible_parent":
+			return errorsx.New(code, "no compatible completed run with a retained corpus")
+		case "log_unavailable":
+			return errorsx.New(code, "no retained log for this run")
+		}
 		return errorsx.New(code, "%s: %s %s", path, res.Status, detail.Code)
 	}
 	if dst == nil {
@@ -109,7 +133,11 @@ func (c *Client) request(ctx context.Context, method, path string, src io.Reader
 			return fmt.Errorf("invalid export type")
 		}
 		h := sha256.New()
-		stream := io.TeeReader(res.Body, h)
+		var body io.Reader = res.Body
+		if idle != nil {
+			body = idleReader{body, idle, c.HTTP.Timeout}
+		}
+		stream := io.TeeReader(body, h)
 		if err = receive(stream); err != nil {
 			return err
 		}
@@ -139,4 +167,18 @@ func (c *Client) Projects(ctx context.Context) ([]Project, error) {
 	var p []Project
 	err := c.Read(ctx, Path("projects"), &p)
 	return p, err
+}
+
+type idleReader struct {
+	io.Reader
+	timer   *time.Timer
+	timeout time.Duration
+}
+
+func (r idleReader) Read(b []byte) (int, error) {
+	n, err := r.Reader.Read(b)
+	if n > 0 {
+		r.timer.Reset(r.timeout)
+	}
+	return n, err
 }

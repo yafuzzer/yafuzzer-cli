@@ -111,11 +111,30 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 	} else if e == nil && l.Project.Name != p.Name {
 		return errorsx.New(6, "local project mismatch")
 	}
+	var broken *project.InvalidConfig
 	if e != nil {
-		return e
+		if !f.overwrite || !errors.As(e, &broken) {
+			return e
+		}
+		l.Root = filepath.Dir(broken.Path)
+		l.Context = recoveryContext(broken.Data)
+	}
+	name := filepath.Join(l.Root, project.Filename)
+	var original []byte
+	if broken != nil {
+		original = broken.Data
+	} else if l.Version != 0 {
+		original, e = os.ReadFile(name)
+		if e != nil {
+			return e
+		}
+		parsed, err := project.Parse(string(original))
+		if err != nil || !reflect.DeepEqual(parsed, l.Config) {
+			return errorsx.New(6, "local configuration changed, retry pull")
+		}
 	}
 	restore := a[0] == "restore"
-	buf, conflicts, e := f.configuration(l, rev.Config, restore)
+	buf, conflicts, e := f.configuration(l, rev.Config, restore, original)
 	if e != nil {
 		return e
 	}
@@ -125,7 +144,31 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 	if len(conflicts) > 0 && !f.ours && !f.theirs {
 		return errorsx.New(6, "configuration conflict: %s", strings.Join(conflicts, ", "))
 	}
-	name := filepath.Join(l.Root, project.Filename)
+	if !restore && !f.overwrite && !f.theirs && bytes.Equal(original, buf) {
+		return s.Show(record{"project": p.Name, "revision": rev.Number, "file": name})
+	}
+	lockTemp := ""
+	if rev.Environment.Lock != nil && (restore || f.overwrite || f.theirs || l.Version == 0) {
+		lockTemp, e = l.StageLock(*rev.Environment.Lock)
+		if e != nil {
+			return e
+		}
+		defer os.Remove(lockTemp)
+	}
+	if broken != nil {
+		backup, e := os.CreateTemp(l.Root, ".yafuzzer.toml.broken-*")
+		if e != nil {
+			return e
+		}
+		_, e = backup.Write(original)
+		if closeErr := backup.Close(); e == nil {
+			e = closeErr
+		}
+		if e != nil {
+			return e
+		}
+		fmt.Fprintf(os.Stderr, "yaf: original TOML saved to %q\n", backup.Name())
+	}
 	tmp, e := os.CreateTemp(l.Root, ".yaf-pull-*")
 	if e != nil {
 		return e
@@ -137,6 +180,9 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 	}
 	if e != nil {
 		return e
+	}
+	if !sameConfig(name, original) {
+		return errorsx.New(6, "local configuration changed, retry pull")
 	}
 	if restore {
 		head, e := get("head")
@@ -154,17 +200,25 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 		rev = restored
 		fmt.Fprintln(os.Stderr, "yaf: warning: local sources unchanged, review yaf apply --dry-run")
 	}
-	if e = os.Rename(tmp.Name(), name); e != nil {
+	if !sameConfig(name, original) {
+		return errorsx.New(6, "local configuration changed, server at r%d, review pull --dry-run", rev.Number)
+	}
+	if original == nil {
+		e = os.Link(tmp.Name(), name)
+	} else if !bytes.Equal(original, buf) {
+		e = os.Rename(tmp.Name(), name)
+	}
+	if e != nil {
 		return fmt.Errorf("local write failed after reading r%d, retry pull --overwrite: %w", rev.Number, e)
 	}
-	if rev.Environment.Lock != nil && (restore || f.overwrite || l.Version == 0) {
-		if e = l.UpdateLock(*rev.Environment.Lock); e != nil {
-			return e
+	if lockTemp != "" {
+		if e = os.Rename(lockTemp, filepath.Join(l.Root, project.Lockfile)); e != nil {
+			return fmt.Errorf("local lock failed for r%d, retry pull --overwrite: %w", rev.Number, e)
 		}
 	}
 	return s.Show(record{"project": p.Name, "revision": rev.Number, "file": name})
 }
-func (f flags) configuration(l project.Local, cfg project.Config, restore bool) ([]byte, []string, error) {
+func (f flags) configuration(l project.Local, cfg project.Config, restore bool, original []byte) ([]byte, []string, error) {
 	var buf bytes.Buffer
 	cfg.Context = l.Context
 	if e := toml.NewEncoder(&buf).Encode(cfg); e != nil {
@@ -173,7 +227,7 @@ func (f flags) configuration(l project.Local, cfg project.Config, restore bool) 
 	var conflicts []string
 	if l.Version != 0 && !restore && !f.overwrite {
 		var local, remote record
-		if _, e := toml.DecodeFile(filepath.Join(l.Root, project.Filename), &local); e != nil {
+		if _, e := toml.Decode(string(original), &local); e != nil {
 			return nil, nil, e
 		}
 		if _, e := toml.Decode(buf.String(), &remote); e != nil {
@@ -195,19 +249,37 @@ func (f flags) configuration(l project.Local, cfg project.Config, restore bool) 
 				}
 				if !reflect.DeepEqual(old, v) {
 					conflicts = append(conflicts, prefix+k)
-					if f.theirs {
-						x[k] = v
-					}
 				}
 			}
 		}
+		for name := range l.Targets {
+			if _, exists := cfg.Targets[name]; !exists {
+				conflicts = append(conflicts, "targets."+name+" (local only)")
+			}
+		}
 		merge(local, remote, "")
+		if f.theirs {
+			local = remote
+		}
 		sort.Strings(conflicts)
 		buf.Reset()
 		if e := toml.NewEncoder(&buf).Encode(local); e != nil {
 			return nil, nil, e
 		}
 	}
-	_, e := project.Parse(buf.String())
-	return buf.Bytes(), conflicts, e
+	parsed, e := project.Parse(buf.String())
+	if e != nil {
+		return nil, nil, e
+	}
+	if l.Version != 0 && !f.overwrite {
+		if reflect.DeepEqual(parsed, l.Config) {
+			return original, conflicts, nil
+		}
+		b, e := keepComments(original, buf.Bytes())
+		if e != nil {
+			return nil, nil, e
+		}
+		return b, conflicts, nil
+	}
+	return buf.Bytes(), conflicts, nil
 }
