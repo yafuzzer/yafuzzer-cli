@@ -1,6 +1,6 @@
 # yaf
 
-Linux client for yafd 0.3. Build with `go build ./cmd/yaf`. Run
+Linux client for yafd 0.4 and the legacy 0.3 profile. Build with `go build ./cmd/yaf`. Run
 `go test -race ./...` and `go vet ./...` before submitting changes.
 The nested command syntax replaces the 0.2 commands.
 
@@ -149,3 +149,32 @@ Omit repositories to use the available inventory. An empty list excludes all
 sources. Exact requests such as `make=4.4.1-2` must match the installed version.
 The offline preview checks installed packages only. It cannot install new
 packages, resolve custom archives or change the runtime of an existing run.
+
+### Debian runtime on yafd 0.4
+
+For a server configured with the Debian base, use a version 2 project
+and the fixed control profile. The server owns the repository URLs, public
+keys and priorities. The client can select names only.
+
+```toml
+[environment]
+language = "control"
+[environment.dependencies]
+apt = ["file", "make"]
+repositories = ["debian"]
+```
+
+Omit repositories for all approved sources. Use an empty list to forbid
+package downloads. Review `yaf apply --dry-run` before `yaf apply -m "Pin dependencies"`.
+Commit the resulting JSON lock. Version 3 records the base platform digest,
+architecture and package closure. Base packages inherit integrity from the
+base image. A local validation base uses its Docker ID and cannot be silently
+converted into a registry release.
+
+Use `yaf update --packages` to retain the base or `yaf update --base` to
+retain the packages. Plain `yaf update` refreshes both. All three support
+`--dry-run`. A successful update changes only the local lock. Applying unchanged
+inputs can repair a missing prepared image without publishing a revision.
+For slow repositories set a longer per-request timeout, e.g. `yaf --timeout 5m apply`.
+Use `yaf project NAME pull` to recover the current lock and configuration.
+Restoring a revision leaves local source files untouched.

@@ -27,6 +27,9 @@ type EnvironmentPlan struct {
 }
 
 func (l Local) Resolve(ctx context.Context, c *client.Client, id string, update bool) (*EnvironmentPlan, error) {
+	return l.resolveScope(ctx, c, id, update, "")
+}
+func (l Local) resolveScope(ctx context.Context, c *client.Client, id string, update bool, scope string) (*EnvironmentPlan, error) {
 	in, e := l.Detect()
 	if e != nil {
 		return nil, e
@@ -43,7 +46,23 @@ func (l Local) Resolve(ctx context.Context, c *client.Client, id string, update 
 	if e != nil {
 		return nil, e
 	}
-	if e = c.Write(ctx, "POST", client.Path("environments", "resolve"), in, &p.Next); e != nil {
+	old, e := l.readLock()
+	if e != nil {
+		return nil, e
+	}
+	if old == nil {
+		old = p.Current.Lock
+	}
+	p.Previous = old
+	var req any = in
+	if scope != "" || old != nil && old.Version == 3 {
+		req = struct {
+			client.Input
+			Previous *client.Lock `json:"previous,omitempty"`
+			Scope    string       `json:"scope,omitempty"`
+		}{in, old, scope}
+	}
+	if e = c.Write(ctx, "POST", client.Path("environments", "resolve"), req, &p.Next); e != nil {
 		return nil, e
 	}
 	next := p.Next.Lock
@@ -53,14 +72,6 @@ func (l Local) Resolve(ctx context.Context, c *client.Client, id string, update 
 	}
 	p.Changed = p.Current.Digest != p.Next.Digest
 	p.Full = p.Changed || p.Resources != p.Current.Resources
-	old, e := l.readLock()
-	if e != nil {
-		return nil, e
-	}
-	if old == nil {
-		old = p.Current.Lock
-	}
-	p.Previous = old
 	if old != nil {
 		p.Update = baseChanged(*old, next) || !reflect.DeepEqual(old.Inventory, next.Inventory)
 		for name, v := range old.Packages {
@@ -76,10 +87,13 @@ func (l Local) Resolve(ctx context.Context, c *client.Client, id string, update 
 }
 
 func supportedLock(l client.Lock) bool {
+	if l.Version == 3 {
+		return l.Format == 1 && l.Contract == 1 && l.BaseVersion != "" && (l.Architecture == "amd64" || l.Architecture == "arm64") && (l.Source == "ghcr" || l.Source == "local")
+	}
 	return l.Format == 1 && (l.Version == 0 && l.Architecture == "" && l.Inventory == nil && l.Source == "" || l.Version == 2 && (l.Architecture == "amd64" || l.Architecture == "arm64") && l.Source == "debian" && len(l.Inventory) > 0)
 }
 func baseChanged(old, next client.Lock) bool {
-	return old.Base != next.Base || old.Builder != next.Builder || old.Image != next.Image || old.Watchdog != next.Watchdog || old.Version != next.Version || old.Architecture != next.Architecture || old.Source != next.Source || old.Profile.Language == next.Profile.Language && !reflect.DeepEqual(old.Profile, next.Profile)
+	return old.Base != next.Base || old.Builder != next.Builder || (old.Version != 3 && old.Image != next.Image) || old.BaseVersion != next.BaseVersion || old.Watchdog != next.Watchdog || old.Version != next.Version || old.Architecture != next.Architecture || old.Source != next.Source || old.Profile.Language == next.Profile.Language && !reflect.DeepEqual(old.Profile, next.Profile)
 }
 
 func (l Local) Update(ctx context.Context, c *client.Client, baseOnly, packagesOnly, dry bool) (*EnvironmentPlan, error) {
@@ -93,7 +107,13 @@ func (l Local) Update(ctx context.Context, c *client.Client, baseOnly, packagesO
 	if err != nil {
 		return nil, err
 	}
-	p, err := l.Resolve(ctx, c, remote.ID, true)
+	scope := "all"
+	if baseOnly {
+		scope = "base"
+	} else if packagesOnly {
+		scope = "packages"
+	}
+	p, err := l.resolveScope(ctx, c, remote.ID, true, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +125,7 @@ func (l Local) Update(ctx context.Context, c *client.Client, baseOnly, packagesO
 	if packagesOnly && baseChanged(*old, next) {
 		return nil, fmt.Errorf("package update would change the locked base")
 	}
-	if baseOnly && (!reflect.DeepEqual(old.Packages, next.Packages) || !reflect.DeepEqual(old.Inventory, next.Inventory)) {
+	if baseOnly && (!reflect.DeepEqual(old.Packages, next.Packages) || !reflect.DeepEqual(old.Inventory, next.Inventory) || !reflect.DeepEqual(old.Resolved, next.Resolved)) {
 		return nil, fmt.Errorf("base update would change locked packages")
 	}
 	if !dry {
@@ -173,4 +193,19 @@ func (l Local) UpdateLock(lock client.Lock) error {
 	}
 	defer os.Remove(tmp)
 	return os.Rename(tmp, filepath.Join(l.Root, Lockfile))
+}
+
+// EnsureEnvironment repairs a lost image without creating a duplicate revision.
+func (p Plan) EnsureEnvironment(ctx context.Context, c *client.Client) error {
+	if p.Environment == nil || p.Environment.Next.Cached || p.Environment.Next.Lock.Version != 3 {
+		return nil
+	}
+	var snapshot client.Snapshot
+	if e := c.Write(ctx, "POST", client.Path("projects", p.projectID, "environment", "ensure"), map[string]string{"digest": p.Environment.Next.Digest}, &snapshot); e != nil {
+		return e
+	}
+	if snapshot.Digest != p.Environment.Next.Digest {
+		return fmt.Errorf("environment changed during repair")
+	}
+	return nil
 }
