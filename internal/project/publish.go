@@ -18,6 +18,9 @@ func (p *Plan) Apply(ctx context.Context, c *client.Client) error {
 			return fmt.Errorf("shared environment or resources changed, run yaf apply without a target")
 		}
 		change = &client.Change{Input: env.Next.Lock.Input, Digest: env.Next.Digest, Generation: env.Current.Generation, Partial: env.Partial, Resources: env.Resources}
+		if env.Next.Lock.Version == 3 {
+			change.Lock = &env.Next.Lock
+		}
 		var e error
 		tmp, e = p.local.StageLock(env.Next.Lock)
 		if e != nil {

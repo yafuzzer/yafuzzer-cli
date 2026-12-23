@@ -70,6 +70,9 @@ func init() {
 				return e
 			}
 			if !dry && !p.Changed && p.Environment != nil {
+				if e = p.EnsureEnvironment(s.Context, s.Client); e != nil {
+					return e
+				}
 				l, err := project.Load()
 				if err != nil {
 					return err

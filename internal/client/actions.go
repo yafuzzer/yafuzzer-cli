@@ -30,9 +30,9 @@ func (c *Client) PublishRevision(ctx context.Context, id string, body, dst any, 
 	last := ""
 	for {
 		var a struct {
-			Status, Code string
-			Revision     int64
-			HTTP         int `json:"http_status"`
+			Status, Code, Message string
+			Revision              int64
+			HTTP                  int `json:"http_status"`
 		}
 		e = c.Read(ctx, path, &a)
 		if ctx.Err() == context.Canceled {
@@ -69,6 +69,9 @@ func (c *Client) PublishRevision(ctx context.Context, id string, body, dst any, 
 				if a.HTTP >= 500 {
 					code = 8
 				}
+			}
+			if a.Message != "" {
+				return errorsx.New(code, "action %d %s %s: %s", accepted.ID, a.Status, a.Code, a.Message)
 			}
 			return errorsx.New(code, "action %d %s %s", accepted.ID, a.Status, a.Code)
 		case "queued", "running":

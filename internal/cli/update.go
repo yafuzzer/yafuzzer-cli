@@ -31,7 +31,7 @@ func init() {
 			return s.Show(record{"previous": before, "resolved": describeProfile(p.Next.Lock), "control_image": p.Next.Lock.Image, "digest": p.Next.Digest, "dry_run": dry})
 		})
 		cmd.Flags().BoolVar(&base, "base", false, "Keep package versions unchanged")
-		cmd.Flags().BoolVar(&packages, "packages", false, "Keep the control base unchanged")
+		cmd.Flags().BoolVar(&packages, "packages", false, "Keep the base image unchanged")
 		cmd.MarkFlagsMutuallyExclusive("base", "packages")
 		cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview without writing the lock")
 		root.AddCommand(cmd)

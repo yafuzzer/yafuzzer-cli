@@ -12,6 +12,9 @@ import (
 
 func describeProfile(l client.Lock) string {
 	text := l.Profile.Language + " " + l.Profile.Version
+	if l.Version == 3 {
+		text = fmt.Sprintf("Debian %s base %s (%s)", l.Profile.Version, l.BaseVersion, l.Architecture)
+	}
 	var names []string
 	for name, v := range l.Packages {
 		names = append(names, name+"="+v)

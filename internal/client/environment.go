@@ -20,7 +20,16 @@ type EnvironmentProfile struct {
 	Tools    map[string]string `json:"tools"`
 	Engines  []string          `json:"engines"`
 }
+type Package struct {
+	Version    string `json:"version"`
+	Repository string `json:"repository"`
+	SHA256     string `json:"sha256"`
+	Direct     bool   `json:"direct"`
+}
 type Lock struct {
+	BaseVersion  string             `json:"base_version,omitempty"`
+	Contract     int                `json:"contract,omitempty"`
+	Resolved     map[string]Package `json:"resolved,omitempty"`
 	Version      int                `json:"version,omitempty"`
 	Architecture string             `json:"architecture,omitempty"`
 	Inventory    map[string]string  `json:"inventory,omitempty"`
@@ -46,6 +55,7 @@ type Snapshot struct {
 	Lock       *Lock     `json:"lock,omitempty"`
 }
 type Change struct {
+	Lock       *Lock     `json:"lock,omitempty"`
 	Input      Input     `json:"input"`
 	Digest     string    `json:"digest"`
 	Generation int64     `json:"generation"`
