@@ -197,6 +197,10 @@ func (l Local) UpdateLock(lock client.Lock) error {
 
 // EnsureEnvironment repairs a lost image without creating a duplicate revision.
 func (p Plan) EnsureEnvironment(ctx context.Context, c *client.Client) error {
+	if p.local.Version == 3 {
+		var rev Revision
+		return c.PublishRevision(ctx, p.projectID, map[string]any{"head": p.Revision, "verify_only": true, "message": "Verify current build"}, &rev, p.Progress)
+	}
 	if p.Environment == nil || p.Environment.Next.Cached || p.Environment.Next.Lock.Version != 3 {
 		return nil
 	}

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"io"
 	"strconv"
 	"time"
@@ -41,7 +42,7 @@ func (f flags) actionLog(s session, path string, a []string) error {
 		if s.JSON {
 			return s.Show(rec)
 		}
-		_, e := fmt.Fprintln(s.Writer, field(rec, "log"))
+		_, e := fmt.Fprintln(s.Writer, client.ActionText(field(rec, "log")))
 		return e
 	}
 	rows := [][]string{}

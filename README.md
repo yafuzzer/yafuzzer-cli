@@ -1,6 +1,6 @@
 # yaf
 
-Linux client for yafd 0.4 and the legacy 0.3 profile. Build with `go build ./cmd/yaf`. Run
+Linux client with a development profile for yafd 0.5. The 0.4 and 0.3 profiles remain available for CI. Build with `go build ./cmd/yaf`. Run
 `go test -race ./...` and `go vet ./...` before submitting changes.
 The nested command syntax replaces the 0.2 commands.
 
@@ -212,4 +212,6 @@ the previous revision and local lock in place.
 Review an output mismatch in the project log. Only after reviewing the new
 checksums use `yaf project sample restore r1 -y --accept-rebuild`. The
 ordinary overwrite confirmation alone cannot accept a changed build.
+Use `--verbose` on apply or restore to stream action output on stderr.
+Unchanged applies verify the cached output without adding a revision.
 This stage verifies compilation and packaging. Target execution remains disabled.
