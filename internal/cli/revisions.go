@@ -224,7 +224,7 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 		if f.acceptRebuild {
 			request["accept_rebuild"] = true
 		}
-		if e = s.PublishRevision(s.Context, p.ID, request, &restored, nil); e != nil {
+		if e = s.PublishRevision(s.Context, p.ID, request, &restored, actionProgress(os.Stderr, "restore", p.Name, s.Quiet)); e != nil {
 			return e
 		}
 		rev = restored

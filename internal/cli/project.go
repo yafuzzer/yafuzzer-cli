@@ -75,7 +75,7 @@ func init() {
 				c.Use = "project [NAME] [ACTION]"
 				c.Aliases = []string{"p"}
 				c.Short = "Manage projects and targets"
-				c.Long = "project ls | NAME status [rN] | history | log [NUMBER] | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, export ID, log ID, rm ID"
+				c.Long = "project ls | NAME status [rN] | history | log [NUMBER] | cancel NUMBER | diff rN [rN] | restore rN | pull | rm | targets | target ls | target NAME ACTION\nTarget actions: status [ID], history, start, stop [ID], report ID, export ID, log ID, rm ID"
 				c.Example = "  yaf p demo t parser history\n  yaf project demo diff r2 r5"
 				c.Args = cobra.ArbitraryArgs
 				f.bindExport(c)
@@ -134,7 +134,7 @@ func validateAction(c *cobra.Command, a []string) error {
 	}
 	action := a[1]
 	n := len(a) - 2
-	choices := map[string][2]int{"status": {0, 1}, "history": {}, "log": {0, 1}, "diff": {1, 2}, "restore": {1, 1}, "pull": {}, "rm": {}, "targets": {}}
+	choices := map[string][2]int{"status": {0, 1}, "history": {}, "log": {0, 1}, "cancel": {1, 1}, "diff": {1, 2}, "restore": {1, 1}, "pull": {}, "rm": {}, "targets": {}}
 	if action == "target" || action == "t" {
 		if len(a) == 3 && a[2] == "ls" {
 			action = "targets"
@@ -150,6 +150,9 @@ func validateAction(c *cobra.Command, a []string) error {
 	}
 	bounds, ok := choices[action]
 	if !ok || n < bounds[0] || n > bounds[1] {
+		return invalid()
+	}
+	if action == "cancel" && !validActionNumber(a[2]) {
 		return invalid()
 	}
 	for opt, want := range map[string]string{"dry-run": "pull", "ours": "pull", "theirs": "pull", "overwrite": "pull", "follow": "log", "reuse-corpus": "start", "message": "restore", "accept-rebuild": "restore"} {
@@ -205,6 +208,18 @@ func (f flags) dispatch(s session, p client.Project, a []string) error {
 		}
 		f.projectName = p.Name
 		return f.runs(s, p.ID, a[1], a[2:])
+	case "cancel":
+		var result record
+		if err := s.Write(s.Context, "POST", path+"/actions/"+a[1]+"/cancel", nil, &result); err != nil {
+			return err
+		}
+		if field(result, "status") != "cancelled" {
+			return errorsx.New(6, "action %s was not cancelled (status %s), see yaf project %s log %s", a[1], field(result, "status"), p.Name, a[1])
+		}
+		if s.Quiet && !s.JSON {
+			return nil
+		}
+		return s.Show(result)
 	case "log":
 		return f.actionLog(s, path+"/actions", a)
 	case "history":

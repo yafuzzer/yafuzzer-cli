@@ -122,7 +122,11 @@ sample where available. Average RSS is the arithmetic mean of samples.
 
 ### Project actions
 
-Use `yaf project example log` for the action list and `yaf project example log 42` for one action. Numbers are local to the project. Revision history includes successful revisions only. Action logs require a server advertising actions v1. The client polls short requests during apply and restore. A disconnected client leaves the accepted action running. Ctrl+C requests cancellation while waiting. Review the project log if the client lost its response.
+Use `yaf project example log` for the action list and `yaf project example log 42` for one action. Numbers are local to the project. Revision history includes successful revisions only. Action logs require a server advertising actions v1. The client polls short requests during apply and restore. A disconnected client leaves the accepted action running. Ctrl+C requests cancellation while waiting. After reconnecting, run `yaf project example log` to find the action number,
+then `yaf project example cancel 42` to stop a queued or running action.
+Use a positive action number, without the revision prefix `r`. Cancelling
+an already cancelled action is safe. Completed revisions remain intact.
+Progress and the command for reading the log go to stderr unless `-q` is set.
 
 Use `yaf apply --verbose` for progress on stderr. A missing lock can be recovered by pull even when TOML is unchanged. Review conflicts with `pull --dry-run` before using `--theirs` to replace local values.
 

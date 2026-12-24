@@ -96,11 +96,9 @@ func init() {
 				if p.Message == "" {
 					return errorsx.New(2, "empty revision message")
 				}
-				if !s.Quiet && (verbose || term.IsTerminal(int(os.Stderr.Fd()))) {
-					p.Progress = func(n int64, status string) { fmt.Fprintf(cmd.ErrOrStderr(), "apply #%d %s\n", n, status) }
-					if verbose {
-						fmt.Fprintf(cmd.ErrOrStderr(), "Validated %s, %d files, %d bytes to upload\n", p.Project, p.Files, p.Upload)
-					}
+				p.Progress = actionProgress(cmd.ErrOrStderr(), "apply", p.Project, s.Quiet)
+				if verbose && !s.Quiet {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Validated %s, %d files, %d bytes to upload\n", p.Project, p.Files, p.Upload)
 				}
 				if e = p.Apply(s.Context, s.Client); e != nil {
 					return e
