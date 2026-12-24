@@ -2,17 +2,36 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"strconv"
 	"time"
 )
+
+func validActionNumber(s string) bool {
+	n, err := strconv.ParseInt(s, 10, 64)
+	return err == nil && n > 0 && fmt.Sprint(n) == s
+}
+
+func actionProgress(out io.Writer, kind, name string, quiet bool) func(int64, string) {
+	if quiet {
+		return nil
+	}
+	announced := false
+	return func(n int64, status string) {
+		if !announced {
+			fmt.Fprintf(out, "%s #%d · yaf project %s log %d\n", kind, n, name, n)
+			announced = true
+		}
+		fmt.Fprintf(out, "%s #%d %s\n", kind, n, status)
+	}
+}
 
 func (f flags) actionLog(s session, path string, a []string) error {
 	if f.follow {
 		return invalid()
 	}
 	if len(a) == 2 {
-		n, e := strconv.ParseInt(a[1], 10, 64)
-		if e != nil || n < 1 || fmt.Sprint(n) != a[1] {
+		if !validActionNumber(a[1]) {
 			return invalid()
 		}
 		var rec record
@@ -22,7 +41,7 @@ func (f flags) actionLog(s session, path string, a []string) error {
 		if s.JSON {
 			return s.Show(rec)
 		}
-		_, e = fmt.Fprintln(s.Writer, field(rec, "log"))
+		_, e := fmt.Fprintln(s.Writer, field(rec, "log"))
 		return e
 	}
 	rows := [][]string{}
