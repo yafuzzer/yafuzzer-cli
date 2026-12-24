@@ -21,7 +21,7 @@ func Init() error {
 	if e != nil {
 		return fmt.Errorf("create template: %w", e)
 	}
-	c := Config{Version: 2, Project: Project{name, []string{"src"}}, Targets: map[string]Target{"demo": {}}}
+	c := Config{Version: 3, Build: &Build{System: "make"}, Environment: &Environment{Engine: "libfuzzer"}, Project: Project{name, []string{"Makefile", "src"}}, Targets: map[string]Target{"demo": {}}}
 	if e = toml.NewEncoder(f).Encode(c); e != nil {
 		f.Close()
 		return e

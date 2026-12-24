@@ -14,6 +14,7 @@ import (
 type flags struct {
 	exportOptions
 
+	acceptRebuild                                         bool
 	limit, offset                                         int
 	all, yes, reuse, follow, dry, ours, theirs, overwrite bool
 	message                                               string
@@ -78,6 +79,7 @@ func init() {
 				c.Example = "  yaf p demo t parser history\n  yaf project demo diff r2 r5"
 				c.Args = cobra.ArbitraryArgs
 				f.bindExport(c)
+				c.Flags().BoolVar(&f.acceptRebuild, "accept-rebuild", false, "Accept changed artifact checksums on restore")
 				c.Flags().BoolVarP(&f.yes, "yes", "y", false, "Confirm deletion or overwrite")
 				c.Flags().BoolVar(&f.reuse, "reuse-corpus", false, "Reuse compatible corpus")
 				c.Flags().BoolVarP(&f.follow, "follow", "f", false, "Follow log")
@@ -150,7 +152,7 @@ func validateAction(c *cobra.Command, a []string) error {
 	if !ok || n < bounds[0] || n > bounds[1] {
 		return invalid()
 	}
-	for opt, want := range map[string]string{"dry-run": "pull", "ours": "pull", "theirs": "pull", "overwrite": "pull", "follow": "log", "reuse-corpus": "start", "message": "restore"} {
+	for opt, want := range map[string]string{"dry-run": "pull", "ours": "pull", "theirs": "pull", "overwrite": "pull", "follow": "log", "reuse-corpus": "start", "message": "restore", "accept-rebuild": "restore"} {
 		if c.Flags().Changed(opt) && action != want {
 			return invalid()
 		}

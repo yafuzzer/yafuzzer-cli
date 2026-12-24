@@ -220,7 +220,11 @@ func (f flags) revision(s session, p client.Project, a []string) error {
 			msg = "Restored from " + ref
 		}
 		var restored project.Revision
-		if e = s.PublishRevision(s.Context, p.ID, record{"head": head["number"], "restored_from": rev.Number, "message": msg}, &restored, nil); e != nil {
+		request := record{"head": head["number"], "restored_from": rev.Number, "message": msg}
+		if f.acceptRebuild {
+			request["accept_rebuild"] = true
+		}
+		if e = s.PublishRevision(s.Context, p.ID, request, &restored, nil); e != nil {
 			return e
 		}
 		rev = restored

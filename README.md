@@ -178,3 +178,34 @@ inputs can repair a missing prepared image without publishing a revision.
 For slow repositories set a longer per-request timeout, e.g. `yaf --timeout 5m apply`.
 Use `yaf project NAME pull` to recover the current lock and configuration.
 Restoring a revision leaves local source files untouched.
+
+## Make projects (0.5 development)
+
+`yaf init` writes the version 3 template. Keep one root Makefile and
+list it explicitly in the sources. Write a target named `all` that places
+an executable for each declared target in `out/`. A minimal project uses
+
+```toml
+version = 3
+[project]
+name = "sample"
+sources = ["Makefile", "src"]
+[build]
+system = "make"
+[environment]
+engine = "libfuzzer"
+[environment.dependencies]
+apt = []
+[targets.demo]
+```
+
+Run `yaf validate`, then `yaf apply -m first` with a build-capable daemon.
+The engine determines C/C++. Each target uses the same build and dependencies.
+The example expects `out/demo`. The output may contain supporting files and
+relative links that resolve inside the output tree. A failed build leaves
+the previous revision and local lock in place.
+
+Review an output mismatch in the project log. Only after reviewing the new
+checksums use `yaf project sample restore r1 -y --accept-rebuild`. The
+ordinary overwrite confirmation alone cannot accept a changed build.
+This stage verifies compilation and packaging. Target execution remains disabled.

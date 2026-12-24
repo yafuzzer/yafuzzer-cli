@@ -59,7 +59,7 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 	if profile.Revisions != "v1" {
 		return p, fmt.Errorf("project revisions require yafd 0.3")
 	}
-	if l.Version == 2 {
+	if l.Version >= 2 {
 		if e = profile.RequireEnvironment(); e != nil {
 			return p, e
 		}
@@ -87,7 +87,7 @@ func (l Local) Plan(ctx context.Context, c *client.Client, names []string) (Plan
 	cfg.Context = nil
 	p.Revision = prev.Number
 	p.Changed = prev.Number == 0 || !reflect.DeepEqual(prev.Config, cfg)
-	if l.Version == 2 {
+	if l.Version >= 2 {
 		p.Environment, e = l.Resolve(ctx, c, remote.ID, false)
 		if e != nil {
 			return p, e
