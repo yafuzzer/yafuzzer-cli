@@ -4,6 +4,18 @@ Linux client for yafd 0.4 and the legacy 0.3 profile. Build with `go build ./cmd
 `go test -race ./...` and `go vet ./...` before submitting changes.
 The nested command syntax replaces the 0.2 commands.
 
+## Build metadata
+
+`yaf --version` prints only `yaf <version>`. A local build defaults to `dev`.
+The internal `version.Info()` map also includes the platform and the full
+Git revision stamped by Go, with `-dirty` for a modified checkout. A build
+without Git metadata (including `-buildvcs=false`) reports `unknown` for the
+commit unless supplied at link time. No Git command runs at startup.
+
+Packaging passes the package version and source revision via `-ldflags -X`.
+Each override is independent. The Arch recipe, DEB/RPM staging and archive
+script use the same revision lookup at the project root.
+
 ## Connections
 
 ```sh
