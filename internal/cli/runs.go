@@ -10,8 +10,19 @@ import (
 	"time"
 )
 
+// New daemons expose session status separately from their internal v1 phase.
+func sessionStatus(r record) string {
+	if s := field(r, "status"); s != "" {
+		return s
+	}
+	return field(r, "phase")
+}
 func active(r record) bool {
-	return field(r, "ended_at") == "" && r["phase"] != "finished" && r["phase"] != "failed"
+	switch sessionStatus(r) {
+	case "completed", "finished", "failed", "cancelled":
+		return false
+	}
+	return field(r, "ended_at") == ""
 }
 func readRuns(s session, p, t string, max int) ([]record, error) {
 	data := []record{}
@@ -107,7 +118,7 @@ func (f flags) runs(s session, p, t string, a []string) error {
 			if s.Full {
 				label = id
 			}
-			rows = append(rows, []string{label, field(r, "project"), field(r, "target"), rev, field(r, "phase"), d, start})
+			rows = append(rows, []string{label, field(r, "project"), field(r, "target"), rev, sessionStatus(r), d, start})
 		}
 		return s.List([]string{"RUN ID", "PROJECT", "TARGET", "REV", "STATUS", "DURATION", "STARTED"}, rows, ids, data)
 	}

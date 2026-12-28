@@ -37,7 +37,8 @@ func (f *exportOptions) bindExport(c *cobra.Command) {
 	c.Flags().BoolVar(&f.artifacts, "artifacts", false, "Export run artifacts")
 }
 func exportable(r record) bool {
-	return field(r, "phase") == "finished" && field(r, "ended_at") != "" && field(r, "reason") != "requested"
+	status := sessionStatus(r)
+	return (status == "completed" || status == "finished") && field(r, "ended_at") != "" && field(r, "reason") != "requested"
 }
 func (f flags) download(s session, r record, short string) error {
 	if !exportable(r) {
