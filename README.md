@@ -1,6 +1,6 @@
 # yaf
 
-Linux client for yafd 0.4 and the legacy 0.3 profile. Build with `go build ./cmd/yaf`. Run
+Linux client with a development profile for yafd 0.5. The 0.4 and 0.3 profiles remain available for CI. Build with `go build ./cmd/yaf`. Run
 `go test -race ./...` and `go vet ./...` before submitting changes.
 The nested command syntax replaces the 0.2 commands.
 
@@ -122,7 +122,11 @@ sample where available. Average RSS is the arithmetic mean of samples.
 
 ### Project actions
 
-Use `yaf project example log` for the action list and `yaf project example log 42` for one action. Numbers are local to the project. Revision history includes successful revisions only. Action logs require a server advertising actions v1. The client polls short requests during apply and restore. A disconnected client leaves the accepted action running. Ctrl+C requests cancellation while waiting. Review the project log if the client lost its response.
+Use `yaf project example log` for the action list and `yaf project example log 42` for one action. Numbers are local to the project. Revision history includes successful revisions only. Action logs require a server advertising actions v1. The client polls short requests during apply and restore. A disconnected client leaves the accepted action running. Ctrl+C requests cancellation while waiting. After reconnecting, run `yaf project example log` to find the action number,
+then `yaf project example cancel 42` to stop a queued or running action.
+Use a positive action number, without the revision prefix `r`. Cancelling
+an already cancelled action is safe. Completed revisions remain intact.
+Progress and the command for reading the log go to stderr unless `-q` is set.
 
 Use `yaf apply --verbose` for progress on stderr. A missing lock can be recovered by pull even when TOML is unchanged. Review conflicts with `pull --dry-run` before using `--theirs` to replace local values.
 
@@ -178,3 +182,36 @@ inputs can repair a missing prepared image without publishing a revision.
 For slow repositories set a longer per-request timeout, e.g. `yaf --timeout 5m apply`.
 Use `yaf project NAME pull` to recover the current lock and configuration.
 Restoring a revision leaves local source files untouched.
+
+## Make projects (0.5 development)
+
+`yaf init` writes the version 3 template. Keep one root Makefile and
+list it explicitly in the sources. Write a target named `all` that places
+an executable for each declared target in `out/`. A minimal project uses
+
+```toml
+version = 3
+[project]
+name = "sample"
+sources = ["Makefile", "src"]
+[build]
+system = "make"
+[environment]
+engine = "libfuzzer"
+[environment.dependencies]
+apt = []
+[targets.demo]
+```
+
+Run `yaf validate`, then `yaf apply -m first` with a build-capable daemon.
+The engine determines C/C++. Each target uses the same build and dependencies.
+The example expects `out/demo`. The output may contain supporting files and
+relative links that resolve inside the output tree. A failed build leaves
+the previous revision and local lock in place.
+
+Review an output mismatch in the project log. Only after reviewing the new
+checksums use `yaf project sample restore r1 -y --accept-rebuild`. The
+ordinary overwrite confirmation alone cannot accept a changed build.
+Use `--verbose` on apply or restore to stream action output on stderr.
+Unchanged applies verify the cached output without adding a revision.
+This stage verifies compilation and packaging. Target execution remains disabled.

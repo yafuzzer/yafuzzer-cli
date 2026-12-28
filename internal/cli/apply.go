@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/google/shlex"
 	"github.com/spf13/cobra"
+	"github.com/yafuzzer/yafuzzer-cli/internal/client"
 	"github.com/yafuzzer/yafuzzer-cli/internal/errorsx"
 	"github.com/yafuzzer/yafuzzer-cli/internal/project"
 	"golang.org/x/term"
@@ -69,6 +70,10 @@ func init() {
 			if e != nil {
 				return e
 			}
+			p.Progress = actionProgress(cmd.ErrOrStderr(), "apply", p.Project, s.Quiet)
+			if verbose && !s.Quiet {
+				s.Context = client.WithActionLog(s.Context, cmd.ErrOrStderr())
+			}
 			if !dry && !p.Changed && p.Environment != nil {
 				if e = p.EnsureEnvironment(s.Context, s.Client); e != nil {
 					return e
@@ -96,11 +101,9 @@ func init() {
 				if p.Message == "" {
 					return errorsx.New(2, "empty revision message")
 				}
-				if !s.Quiet && (verbose || term.IsTerminal(int(os.Stderr.Fd()))) {
-					p.Progress = func(n int64, status string) { fmt.Fprintf(cmd.ErrOrStderr(), "apply #%d %s\n", n, status) }
-					if verbose {
-						fmt.Fprintf(cmd.ErrOrStderr(), "Validated %s, %d files, %d bytes to upload\n", p.Project, p.Files, p.Upload)
-					}
+
+				if verbose && !s.Quiet {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Validated %s, %d files, %d bytes to upload\n", p.Project, p.Files, p.Upload)
 				}
 				if e = p.Apply(s.Context, s.Client); e != nil {
 					return e

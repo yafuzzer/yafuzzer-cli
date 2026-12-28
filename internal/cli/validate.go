@@ -30,7 +30,7 @@ func init() {
 				return errorsx.New(2, "%w", e)
 			}
 			data := record{"project": l.Project.Name, "targets": names, "valid": true}
-			if l.Version == 2 {
+			if l.Version >= 2 {
 				in, e := l.Detect()
 				if e != nil {
 					return errorsx.New(2, "%w", e)

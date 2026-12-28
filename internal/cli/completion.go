@@ -24,13 +24,13 @@ func (o *options) complete(c *cobra.Command, a []string, prefix string) (out []s
 		add("ls")
 	case 1:
 		if a[0] != "ls" {
-			add("status", "history", "log", "diff", "restore", "pull", "rm", "target", "targets")
+			add("status", "history", "log", "cancel", "diff", "restore", "pull", "rm", "target", "targets")
 		}
 		return
 	case 2:
 		if a[1] == "target" || a[1] == "t" {
 			add("ls")
-		} else if a[1] != "status" && a[1] != "restore" && a[1] != "diff" && a[1] != "log" {
+		} else if a[1] != "status" && a[1] != "restore" && a[1] != "diff" && a[1] != "log" && a[1] != "cancel" {
 			return
 		}
 	case 3:
@@ -40,7 +40,7 @@ func (o *options) complete(c *cobra.Command, a []string, prefix string) (out []s
 			}
 			return
 		}
-		if a[1] != "diff" && a[1] != "log" {
+		if a[1] != "diff" {
 			return
 		}
 	case 4:
@@ -81,11 +81,13 @@ func (o *options) complete(c *cobra.Command, a []string, prefix string) (out []s
 		return
 	}
 	if a[1] != "t" && a[1] != "target" {
-		if a[1] == "log" {
+		if a[1] == "log" || a[1] == "cancel" {
 			var list []record
 			if api.Read(ctx, client.Path("projects", id, "actions")+"?limit=200", &list) == nil {
 				for _, item := range list {
-					add(fmt.Sprint(item["id"]))
+					if a[1] == "log" || item["status"] == "queued" || item["status"] == "running" {
+						add(fmt.Sprint(item["id"]))
+					}
 				}
 			}
 			return

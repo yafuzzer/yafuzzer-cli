@@ -20,8 +20,8 @@ import (
 const Lockfile = "yafuzzer.lock"
 
 type Environment struct {
-	Language     string `toml:"language"`
-	Version      string `toml:"version"`
+	Language     string `toml:"language,omitempty"`
+	Version      string `toml:"version,omitempty"`
 	Engine       string `toml:"engine"`
 	Dependencies struct {
 		System       []string  `toml:"system,omitempty"`
@@ -82,7 +82,9 @@ func (l Local) Detect() (client.Input, error) {
 	if in.Engine == "" {
 		in.Engine = "control"
 	}
-	if in.Engine != "control" {
+	if l.Version == 3 {
+		in.Language = "cpp"
+	} else if in.Engine != "control" {
 		return in, fmt.Errorf("unsupported engine %q", in.Engine)
 	}
 	if in.Version != "" && !languageVersion.MatchString(in.Version) {
@@ -120,6 +122,14 @@ func (l Local) Detect() (client.Input, error) {
 	inputs, err := l.inputs(Target{})
 	if err != nil {
 		return in, err
+	}
+	if l.Version == 3 {
+		for _, f := range inputs {
+			if f.Name == "source/Makefile" {
+				return in, nil
+			}
+		}
+		return in, fmt.Errorf("expected a regular Makefile at project root")
 	}
 	candidates := map[string]string{"go.mod": "go", "go.sum": "go", "CMakeLists.txt": "cpp", "vcpkg.json": "cpp", "conanfile.txt": "cpp", "conan.lock": "cpp"}
 	files := map[string]string{}

@@ -35,7 +35,7 @@ func TestManualConfig(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if l.Version != 2 {
+	if l.Version != 3 || l.Config.Build.System != "make" || l.Environment.Engine != "libfuzzer" {
 		t.Fatal(l.Version)
 	}
 	if _, e = l.Names("demo"); e != nil {
