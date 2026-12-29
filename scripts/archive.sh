@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version=$(sed -n 's/^pkgver=//p' PKGBUILD)
+source ./PKGBUILD
+version=$pkgver
 [[ $version =~ ^0\.[34]\.[0-9]+$ ]]
 if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
   test "$GITHUB_REF_NAME" = "v$version"
 fi
-commit=$(git rev-parse HEAD)
+commit=$(_yaf_commit)
 meta=github.com/yafuzzer/yafuzzer-cli/internal/version
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
@@ -13,7 +14,7 @@ files=()
 for arch in amd64 arm64; do
   name="yaf-$version-linux-$arch"
   mkdir "$out/$name"
-  GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -mod=readonly -trimpath \
+  GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath \
     -ldflags "-X $meta.Version=$version -X $meta.Commit=$commit" \
     -o "$out/$name/yaf" ./cmd/yaf
   cp README.md "$out/$name/"
