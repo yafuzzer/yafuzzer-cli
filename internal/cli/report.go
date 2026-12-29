@@ -75,6 +75,12 @@ func renderReport(w io.Writer, asJSON bool, v, r record, name string) error {
 	if rev, ok := number(r["revision"]); ok && rev > 0 {
 		line("Revision", fmt.Sprintf("r%.0f", rev))
 	}
+	if status := sessionStatus(r); status != "" {
+		line("Session status", status)
+	}
+	if reason := field(r, "reason"); reason != "" {
+		line("Session reason", reason)
+	}
 	line("Report", v["status"])
 	if report != nil {
 		if report["synthetic"] == true {

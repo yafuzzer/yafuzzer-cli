@@ -92,6 +92,16 @@ for scripts and --help for syntax. Generate shell integration with
 a persistent cache. For a disposable daemon with the control image installed,
 run `python3 -B test/lifecycle.py ./yaf /path/to/yafd`.
 
+### Waiting sessions
+
+`yaf ps` lists queued and running sessions. The STATUS column uses the
+daemon's session status and falls back to phase on older servers. A queued
+session has no start time or running duration. Check `yaf system status`
+for server-wide counts and limits. Use `yaf project example target left stop`
+to cancel a pending session. The cancelled entry remains in `yaf ps -a`.
+A duplicate request returns code 6 and the existing session ID. A full
+queue returns code 7. A new revision does not release a busy target.
+
 ## Export completed sessions
 
 ```sh
